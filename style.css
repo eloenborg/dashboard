@@ -376,7 +376,7 @@ body { padding-top: calc(var(--top-h) + var(--safe-top)); padding-bottom: calc(v
 .brief-sec .bt.urgent { color: var(--urgent); }
 .brief-sec .bt a { color: inherit; }
 .brief-sec .bt b.when { color: var(--ink); font-weight: 700; }
-@media (min-width: 900px) { .brief-sections { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) { .brief-sections { grid-template-columns: 1fr 1fr; } .brief-sections.one { grid-template-columns: 1fr; } }
 
 .pins { display: grid; gap: 14px; }
 .pin-view { padding: 6px 14px 12px; margin: 0; }

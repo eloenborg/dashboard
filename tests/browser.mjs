@@ -434,6 +434,19 @@ await check('desktop: the calendar zooms from a day out to the years, and back i
   await w.keyboard.press('Escape');
 });
 
+await check('desktop: Board lists upcoming events as text lines', async () => {
+  await w.evaluate(async () => {
+    const d = await import('./js/data.js');
+    const t = new Date();
+    d.put({ id: 'upsample', kind: 'event', title: 'Sample upcoming', start: new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1, 14, 30).toISOString(), end: new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1, 15).toISOString(), attention: true });
+  });
+  await w.goto(BASE + '#today');
+  await w.waitForSelector('#eventsCard:not([hidden]) li');
+  const txt = await w.textContent('#eventsCard');
+  must(/Upcoming events/.test(txt) && /Tomorrow 14:30 Sample upcoming/.test(txt), txt);
+  must(await w.locator('#eventsCard .bt.urgent').count() === 1, 'attention line is red');
+});
+
 // ---------- the workspace on a phone ----------
 const ph = await browser.newContext({ ...devices['iPhone 13'] });
 const p2 = await ph.newPage();

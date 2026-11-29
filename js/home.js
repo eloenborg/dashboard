@@ -12,7 +12,7 @@ import { state } from './store.js';
 import * as data from './data.js';
 import { renderView } from './views.js';
 import { titleOf } from './model.js';
-import { eventColor, isColor } from './calendar.js';
+import { eventColor, isColor, buildIndex } from './calendar.js';
 import { BUILD } from './version.js';
 import { ask, isConnected, preparePicture, MAX_PICTURES } from './ask.js';
 import { onlineBuild, forceUpdate } from './update.js';
@@ -199,6 +199,7 @@ async function checkForUpdate() {
 function renderToday() {
   renderLocalNote();
   renderBrief();
+  renderEvents();
   renderPinned();
   renderRecent();
 }
@@ -238,6 +239,52 @@ function renderBrief() {
         return '<li><span class="' + lineClass(it) + '">' + (href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + text + '</a>' : text) +
           '</span>' + sourceLabel(it) + '</li>';
       }).join('') + '</ul></section>').join('') + '</div>';
+}
+
+// Upcoming events: the next two weeks of event items (hidden calendars left
+// out), as plain lines in the brief's style. Hidden when there are none.
+const EVENT_DAYS = 14;
+const EVENT_MAX = 12;
+function renderEvents() {
+  const el = $('#eventsCard');
+  const now = new Date();
+  const until = new Date(now.getFullYear(), now.getMonth(), now.getDate() + EVENT_DAYS);
+  const seen = new Set();
+  const list = [];
+  for (const l of buildIndex(data.all()).byDay.values()) for (const o of l) {
+    if (seen.has(o.id)) continue;
+    seen.add(o.id);
+    if (o.end > now && o.start < until) list.push(o);
+  }
+  list.sort((a, b) => a.firstDay - b.firstDay || (a.allDay !== b.allDay ? (a.allDay ? -1 : 1) : a.start - b.start) || (a.title < b.title ? -1 : 1));
+  if (!list.length) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  const more = list.length - EVENT_MAX;
+  el.innerHTML = '<div class="brief-head"><h2>Upcoming events</h2><a class="muted small" href="#calendar">Calendar</a></div>' +
+    '<div class="brief-sections one"><section class="brief-sec"><ul>' + list.slice(0, EVENT_MAX).map((o) => {
+      const it = o.item;
+      const text = '<b class="when">' + esc(eventWhen(o, now)) + '</b> ' + esc(o.title) + (it.location ? ' <span class="muted">· ' + esc(it.location) + '</span>' : '');
+      return '<li><span class="' + (o.attention ? 'bt urgent' : 'bt c-' + o.color) + '">' + text + '</span>' +
+        sourceLabel({ source: it.source === 'mail' ? 'mail' : 'calendar', sourceUrl: it.url }) + '</li>';
+    }).join('') + '</ul>' + (more > 0 ? '<p class="muted small">and ' + more + ' more in the <a href="#calendar">calendar</a></p>' : '') +
+    '</section></div>';
+}
+
+// "Today 9:00", "Tomorrow", "Tue 1 Dec 14:30", "Tue 1 Dec – Thu 3 Dec".
+function eventWhen(o, now) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = (d) => {
+    const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - today) / 864e5);
+    if (diff === 0) return 'Today';
+    if (diff === 1) return 'Tomorrow';
+    return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+  };
+  const first = o.firstDay < today ? today : o.firstDay;
+  const multi = +o.lastDay > +o.firstDay;
+  if (o.allDay) return multi ? day(first) + ' – ' + day(o.lastDay) : day(first);
+  const t = (d) => d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  if (o.start < today) return day(first) + ' until ' + t(o.end);
+  return day(first) + ' ' + t(o.start);
 }
 
 // The colour class of a brief line (see the top of this file).
