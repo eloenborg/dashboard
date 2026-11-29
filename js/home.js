@@ -273,7 +273,9 @@ function renderPinned() {
     : '<a class="pin-page card flat" href="#p/' + esc(it.id) + '">' + icon('page') + '<span>' + esc(titleOf(it)) + '</span></a>').join('') + '</div>';
   for (const host of el.querySelectorAll('[data-pin-view]')) {
     const v = data.get(host.dataset.pinView);
-    renderView(host, host.dataset.pinView, { compact: true, limit: v && v.archetype === 'lines' ? 10 : 5 });
+    // A pinned checklist shows every item, so the whole to-do list is visible.
+    const limit = !v ? 5 : v.archetype === 'checklist' ? Infinity : v.archetype === 'lines' ? 10 : 5;
+    renderView(host, host.dataset.pinView, { compact: true, limit });
   }
 }
 
