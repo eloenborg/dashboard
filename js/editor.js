@@ -493,6 +493,10 @@ function blockMenu(anchor, id) {
   if (i < blocks.length - 1) items.push({ label: 'Move down', icon: '↓', action: () => { blocks.splice(i + 1, 0, blocks.splice(i, 1)[0]); saveSoon(); render({ id, at: 'end' }); } });
   if (TEXT_BLOCKS.has(b.type) || b.type === 'divider') items.push({ label: 'Duplicate', icon: '⧉', action: () => { const c = { ...clone(b), id: newBlock().id }; blocks.splice(i + 1, 0, c); saveSoon(); render({ id: c.id, at: 'end' }); } });
   items.push({ label: 'Delete', icon: '🗑', danger: true, action: () => {
+    if (b.type === 'view') {
+      const v = data.get(b.view);
+      if (v && v.page === pageId && !confirm('Delete the view “' + (v.title || 'Untitled') + '” from this page? The items in it stay.')) return;
+    }
     const removed = blocks.splice(i, 1)[0];
     if (!blocks.length) blocks.push(newBlock());
     let removedView = null;
@@ -515,7 +519,9 @@ function pageMenu(anchor) {
   const p = data.get(pageId);
   if (!p) return;
   const items = [
-    { label: p.pinned ? 'Unpin from Today' : 'Pin to Today', icon: '📌', action: () => { flush(); data.patch(pageId, { pinned: !p.pinned }); } },
+    p.pinned
+      ? { label: 'Remove from Today', hint: 'Only hides it there', icon: '📌', action: () => { flush(); data.patch(pageId, { pinned: false }); toast('Removed from Today. The page stays.', { label: 'Undo', run: () => data.patch(pageId, { pinned: true }) }); } }
+      : { label: 'Show on Today', icon: '📌', action: () => { flush(); data.patch(pageId, { pinned: true }); toast('Shown on Today.'); } },
     { label: 'New page inside', icon: '📄', action: () => { flush(); const sp = newPage({ parent: pageId }); location.hash = '#p/' + sp.id; } },
     { label: 'Move to…', icon: '↪', action: () => moveMenu(anchor) },
     { heading: '' },

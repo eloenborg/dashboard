@@ -54,6 +54,7 @@ export function initSettings() {
     else $('#setSampleResult').textContent = 'The sample page is already there. Look for “Sample collection” in your pages.';
   });
   $('#setSampleRemove').addEventListener('click', () => {
+    if (!confirm('Remove the sample page and its made-up items? Your own pages are not touched.')) return;
     const n = removeSample();
     $('#setSampleResult').textContent = n ? 'Removed the sample page and its made-up items.' : 'There is no sample to remove.';
   });

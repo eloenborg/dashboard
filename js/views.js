@@ -383,7 +383,14 @@ function wire(host, view, type) {
 
 function viewMenu(anchor, view, type) {
   const items = [];
-  items.push({ label: view.pinned ? 'Unpin from Today' : 'Pin to Today', icon: '📌', action: () => patch(view.id, { pinned: !view.pinned }) });
+  // Today only shows things; taking a view off Today never touches its items.
+  const home = view.page && get(view.page);
+  const where = home ? 'It is still on “' + (home.title || 'Untitled') + '”' : 'Nothing is deleted';
+  if (view.pinned) items.push({ label: 'Remove from Today', hint: 'Only hides it here', icon: '📌', action: () => {
+    patch(view.id, { pinned: false });
+    toast('Removed from Today. ' + where + '.', { label: 'Undo', run: () => patch(view.id, { pinned: true }) });
+  } });
+  else items.push({ label: 'Show on Today', icon: '📌', action: () => { patch(view.id, { pinned: true }); toast('Shown on Today.'); } });
   if (!view.keep) items.push({ label: 'Keep this view', hint: 'It is one-off now', icon: '✓', action: () => { patch(view.id, { keep: true }); toast('Kept.'); } });
   items.push({ label: 'Open on its own', icon: '↗', action: () => { location.hash = '#v/' + view.id; } });
   if (type) {
@@ -400,6 +407,7 @@ function viewMenu(anchor, view, type) {
     if (t !== null) patch(view.id, { title: t.trim() });
   } });
   items.push({ label: 'Delete view', hint: 'The items stay', icon: '🗑', danger: true, action: () => {
+    if (!confirm('Delete the view “' + (view.title || 'Untitled') + '”? The items in it stay; only this way of showing them goes.')) return;
     const before = get(view.id);
     remove(view.id);
     toast('View deleted.', { label: 'Undo', run: () => put({ ...before }) });

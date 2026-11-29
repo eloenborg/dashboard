@@ -213,6 +213,7 @@ function recMenu(anchor) {
   if (!r) return;
   openMenu(anchor, [
     { label: 'Delete item', icon: '🗑', danger: true, action: () => {
+      if (!confirm('Delete “' + (r.title || 'Untitled') + '”?')) return;
       const before = JSON.parse(JSON.stringify(r));
       data.remove(r.id);
       close();
