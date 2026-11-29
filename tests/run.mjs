@@ -493,6 +493,13 @@ await check('model: views filter, sort and group records of a type; search finds
   must(model.formatPlain(t.fields.find((f) => f.key === 'status'), 'low') === 'Running low', 'option labels');
   must(/4[.,]50/.test(model.formatPlain(t.fields.find((f) => f.key === 'price'), { amount: 4.5, currency: 'EUR' })), 'money');
   must(model.matches(b, { field: 'qty', op: 'gt', value: 1 }) && !model.matches(b, { field: 'qty', op: 'lt', value: 1 }), 'numbers');
+  must(model.matches(b, { field: 'qty', op: 'gte', value: 2 }) === (b.values.qty >= 2), 'gte on numbers');
+  const now = new Date(2026, 10, 30);
+  must(model.relDay('today', now) === '2026-11-30' && model.relDay('today+2', now) === '2026-12-02' && model.relDay('today-1', now) === '2026-11-29', 'relative days');
+  const today = model.relDay('today');
+  const dated = (d) => ({ kind: 'record', values: { when: d } });
+  must(model.matches(dated(today), { field: 'when', op: 'gte', value: 'today' }) && !model.matches(dated('2000-01-01'), { field: 'when', op: 'gte', value: 'today' }), 'dates from today on');
+  must(!model.matches(dated(''), { field: 'when', op: 'lte', value: 'today+30' }), 'no date never matches a date filter');
 });
 
 await check('calendar: holidays and seasons follow the rules for any year', async () => {

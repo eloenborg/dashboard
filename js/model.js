@@ -44,6 +44,7 @@ export const ARCHETYPES = [
   { key: 'list', label: 'List', icon: '☰' },
   { key: 'gallery', label: 'Gallery', icon: '▣' },
   { key: 'checklist', label: 'Checklist', icon: '☑' },
+  { key: 'lines', label: 'Lines', icon: '≡' },
 ];
 
 // ---------------------------------------------------------------- making
@@ -181,10 +182,17 @@ function compare(a, b) {
   return String(Array.isArray(a) ? a.join(',') : a).localeCompare(String(Array.isArray(b) ? b.join(',') : b), undefined, { numeric: true });
 }
 
-// filter: { field, op: 'is'|'not'|'has'|'empty'|'notEmpty'|'lt'|'gt'|'contains', value }
+// filter: { field, op: 'is'|'not'|'has'|'empty'|'notEmpty'|'lt'|'gt'|'gte'|'lte'|'contains', value }
+// For dates, value may be 'YYYY-MM-DD' or relative: 'today', 'today+7', 'today-1'.
 export function matches(record, f) {
   const v = valueOf(record, f.field);
   const num = (x) => (x && typeof x === 'object' && 'amount' in x ? x.amount : Number(x));
+  const day = relDay(f.value);
+  if (day && ['lt', 'gt', 'gte', 'lte'].includes(f.op)) {
+    const d = String(v ?? '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    return f.op === 'lt' ? d < day : f.op === 'gt' ? d > day : f.op === 'gte' ? d >= day : d <= day;
+  }
   switch (f.op) {
     case 'is': return Array.isArray(v) ? v.includes(f.value) : v === f.value;
     case 'not': return Array.isArray(v) ? !v.includes(f.value) : v !== f.value;
@@ -194,9 +202,21 @@ export function matches(record, f) {
     case 'notEmpty': return !(v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length));
     case 'lt': return num(v) < Number(f.value);
     case 'gt': return num(v) > Number(f.value);
+    case 'gte': return num(v) >= Number(f.value);
+    case 'lte': return num(v) <= Number(f.value);
     case 'contains': return String(v ?? '').toLowerCase().includes(String(f.value ?? '').toLowerCase());
     default: return true;
   }
+}
+
+// A filter value as a day 'YYYY-MM-DD' (local time), or '' if it is not one.
+export function relDay(value, now = new Date()) {
+  const s = String(value ?? '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = /^today\s*(?:([+-])\s*(\d+))?$/i.exec(s);
+  if (!m) return '';
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (m[1] === '-' ? -1 : 1) * Number(m[2] || 0));
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
 // ---------------------------------------------------------------- searching

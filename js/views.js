@@ -7,6 +7,9 @@
 //   list       compact rows with the main values as chips
 //   gallery    cards in a grid, with a picture if the type has an image field
 //   checklist  tick boxes, for types with a checkbox field
+//   lines      one plain line of text per item, like the daily brief: dates
+//              first and bold, then the title (in its status colour), then
+//              the other values; a link field becomes a small 'site ↗'
 //
 // A view item can also carry a `result` instead of a record source: rows that
 // Claude researched for a one-off view (see model.js). Those show as a table
@@ -14,7 +17,7 @@
 
 import { get, patch, remove, put } from './data.js';
 import { ARCHETYPES, viewRecords, typeOf, recordsOf, newRecord, formatPlain, optionsOf, shownValues, valueOf } from './model.js';
-import { esc, safeHref, icon, isDesktop, openMenu, toast, timeAgo } from './ui.js';
+import { esc, safeHref, icon, isDesktop, openMenu, toast, timeAgo, boldWhen } from './ui.js';
 
 const MAX_COLUMNS = 7;
 
@@ -48,7 +51,7 @@ export function renderView(host, viewId, opts = {}) {
   let body;
   if (!type) body = '<p class="muted small">This view has no kind of item to show yet. Claude sets that up when it organizes your data.</p>';
   else if (!records.length) body = '<p class="muted small v-empty">Nothing here yet.</p>';
-  else body = ({ table, board, list, gallery, checklist }[arch] || table)(view, type, records, opts);
+  else body = ({ table, board, list, gallery, checklist, lines }[arch] || table)(view, type, records, opts);
 
   const more = opts.compact && total > records.length
     ? '<button type="button" class="link small" data-open-view="' + esc(view.id) + '">Show all ' + total + '</button>' : '';
@@ -129,6 +132,51 @@ function list(view, type, records) {
     return '<li class="rrow" data-open="' + esc(r.id) + '" tabindex="0"><span class="rrow-title">' + esc(r.title || 'Untitled') + '</span>' +
       '<span class="chips">' + vals.map((x) => '<span class="chip">' + valueHTML(x.f, x.v) + '</span>').join('') + '</span></li>';
   }).join('') + '</ul>';
+}
+
+// ---------------------------------------------------------------- lines
+
+const LOOKS_LIKE_TIME = /^\D{0,10}\d{1,2}[:.]\d{2}/;
+function lines(view, type, records) {
+  const cols = columns(view, type).filter((f) => f.type !== 'image');
+  const colorOf = (r) => {
+    for (const f of cols) {
+      if (f.type !== 'status' && f.type !== 'select') continue;
+      const o = optionsOf(f).find((x) => x.key === valueOf(r, f.key));
+      if (o && o.color) return String(o.color).toLowerCase();
+    }
+    return '';
+  };
+  return '<ul class="rlines">' + records.map((r) => {
+    const when = [], rest = [];
+    let link = '';
+    for (const f of cols) {
+      const v = valueOf(r, f.key);
+      if (empty(v) || f.type === 'status' || f.type === 'checkbox') continue;
+      if (f.type === 'url') { if (!link) link = valueHTML(f, v); continue; }
+      const t = formatPlain(f, f.type === 'date' ? String(v).slice(0, 10) : v);
+      if (f.type === 'date') when.push(shortDate(v));
+      else if (f.type === 'text' && LOOKS_LIKE_TIME.test(t)) when.push(t);
+      else rest.push(t);
+    }
+    const c = colorOf(r);
+    return '<li data-open="' + esc(r.id) + '" tabindex="0">' +
+      (when.length ? '<b class="when">' + esc(when.join(', ')) + '</b> ' : '') +
+      '<span class="lt' + (c ? ' c-' + esc(c) : '') + '">' + esc(r.title || 'Untitled') + '</span>' +
+      (rest.length ? ' <span class="lr">· ' + boldWhen(esc(rest.join(' · '))) + '</span>' : '') +
+      (link ? ' <span class="lk small">' + link + '</span>' : '') + '</li>';
+  }).join('') + '</ul>';
+}
+
+// "Today", "Tomorrow", else "Fri 4 Dec" (with the year when it is not this one).
+function shortDate(v) {
+  const d = new Date(String(v).slice(0, 10) + 'T12:00:00');
+  if (isNaN(d)) return String(v);
+  const now = new Date();
+  const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' }).replace(',', '');
 }
 
 // ---------------------------------------------------------------- gallery

@@ -212,3 +212,21 @@ export function toast(text, action) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, action ? 6000 : 2500);
 }
+
+// Bold the dates and times in an (already escaped) line of text: the brief
+// on Board and the lines view.
+const MON = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)(?:[a-z]+|\\.)?';
+const WDAY = '(?:Mon|Tue|Tues|Wed|Thu|Thur|Thurs|Fri|Sat|Sun)(?:day|nesday|sday|urday|\\.)?';
+const WHEN = new RegExp('\\b(?:' + [
+  '\\d{4}-\\d{2}-\\d{2}',                                                   // 2026-12-01
+  '(?:' + WDAY + ',?\\s+)?\\d{1,2}(?:st|nd|rd|th)?\\.?\\s+' + MON + '(?:\\s+\\d{4})?',  // Tue 1 Dec, 13 November
+  '(?:' + WDAY + ',?\\s+)?' + MON + '\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?',   // Dec 1
+  '(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th)',                                          // the 10th
+  '\\d{1,2}[:.]\\d{2}(?:\\s*(?:–|-|to)\\s*\\d{1,2}[:.]\\d{2})?(?:\\s*[ap]m)?(?![\\d.,])', // 9:00, 9.00–10.30
+  '\\d{1,2}\\s*[apAP][mM]',                                                          // 9am
+  WDAY, '[Tt]oday', '[Tt]onight', '[Tt]omorrow', '[Yy]esterday',
+].join('|') + ')(?![\\w])', 'g');
+export function boldWhen(html) {
+  return html.replace(WHEN, (m) => '<b class="when">' + m + '</b>');
+}
+

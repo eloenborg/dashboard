@@ -434,6 +434,28 @@ await check('desktop: the calendar zooms from a day out to the years, and back i
   await w.keyboard.press('Escape');
 });
 
+await check('desktop: a lines view on Board lists items as text lines, from today on', async () => {
+  await w.evaluate(async () => {
+    const d = await import('./js/data.js');
+    const t = new Date();
+    const day = (n) => { const x = new Date(t.getFullYear(), t.getMonth(), t.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    d.put({ id: 'ltype', kind: 'type', name: 'Sample', fields: [{ key: 'date', label: 'Date', type: 'date' }, { key: 'time', label: 'Time', type: 'text' }, { key: 'place', label: 'Place', type: 'text' }, { key: 'status', label: 'Status', type: 'status', options: [{ key: 'a', label: 'Type A', color: 'green' }] }, { key: 'link', label: 'Link', type: 'url' }] });
+    d.put({ id: 'lr1', kind: 'record', type: 'ltype', title: 'Sample item', values: { date: day(1), time: '14:30', place: 'Place A', status: 'a', link: 'https://example.com/x' } });
+    d.put({ id: 'lr2', kind: 'record', type: 'ltype', title: 'Old item', values: { date: day(-3) } });
+    d.put({ id: 'lview', kind: 'view', title: 'Sample upcoming', archetype: 'lines', pinned: true, pinOrder: -1, source: { type: 'ltype', filter: [{ field: 'date', op: 'gte', value: 'today' }], sort: [{ field: 'date', dir: 'asc' }] } });
+  });
+  await w.goto(BASE + '#today');
+  await w.waitForSelector('[data-pin-view="lview"] .rlines li');
+  const txt = await w.textContent('[data-pin-view="lview"]');
+  must(/Tomorrow, 14:30\s*Sample item\s*· Place A/.test(txt), txt);
+  must(!/Old item/.test(txt), 'past items are left out');
+  must(await w.locator('[data-pin-view="lview"] .lt.c-green').count() === 1, 'the title takes its status colour');
+  must(/example\.com/.test(txt), 'link shown');
+  await w.click('[data-pin-view="lview"] .rlines .lt');
+  await w.waitForFunction(() => location.hash === '#r/lr1');
+  await w.goto(BASE + '#today');
+});
+
 // ---------- the workspace on a phone ----------
 const ph = await browser.newContext({ ...devices['iPhone 13'] });
 const p2 = await ph.newPage();

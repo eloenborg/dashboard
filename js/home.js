@@ -16,7 +16,7 @@ import { eventColor, isColor } from './calendar.js';
 import { BUILD } from './version.js';
 import { ask, isConnected, preparePicture, MAX_PICTURES } from './ask.js';
 import { onlineBuild, forceUpdate } from './update.js';
-import { $, esc, clock, dayAndClock, safeHref, icon } from './ui.js';
+import { $, esc, clock, dayAndClock, safeHref, icon, boldWhen } from './ui.js';
 
 const SHOW = 8;                  // past messages listed under the box
 const WATCH_MS = 15 * 60e3;      // after sending, look for a new version this long
@@ -251,22 +251,6 @@ function lineClass(it) {
   return c ? 'bt c-' + c : 'bt';
 }
 
-// Bold the dates and times in an (already escaped) brief line.
-const MON = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)(?:[a-z]+|\\.)?';
-const WDAY = '(?:Mon|Tue|Tues|Wed|Thu|Thur|Thurs|Fri|Sat|Sun)(?:day|nesday|sday|urday|\\.)?';
-const WHEN = new RegExp('\\b(?:' + [
-  '\\d{4}-\\d{2}-\\d{2}',                                                   // 2026-12-01
-  '(?:' + WDAY + ',?\\s+)?\\d{1,2}(?:st|nd|rd|th)?\\.?\\s+' + MON + '(?:\\s+\\d{4})?',  // Tue 1 Dec, 13 November
-  '(?:' + WDAY + ',?\\s+)?' + MON + '\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?',   // Dec 1
-  '(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th)',                                          // the 10th
-  '\\d{1,2}[:.]\\d{2}(?:\\s*(?:–|-|to)\\s*\\d{1,2}[:.]\\d{2})?(?:\\s*[ap]m)?(?![\\d.,])', // 9:00, 9.00–10.30
-  '\\d{1,2}\\s*[apAP][mM]',                                                          // 9am
-  WDAY, '[Tt]oday', '[Tt]onight', '[Tt]omorrow', '[Yy]esterday',
-].join('|') + ')(?![\\w])', 'g');
-function boldWhen(html) {
-  return html.replace(WHEN, (m) => '<b class="when">' + m + '</b>');
-}
-
 // The little "mail" / "calendar" label after a brief line. It links to the
 // exact mail or event when the brief gives one: sourceUrl, or ref (an item
 // in the workspace, e.g. an event, whose url is used).
@@ -285,9 +269,12 @@ function renderPinned() {
     .sort((a, b) => (a.pinOrder || 0) - (b.pinOrder || 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
   if (!pinned.length) { el.innerHTML = ''; return; }
   el.innerHTML = '<div class="pins">' + pinned.map((it) => it.kind === 'view'
-    ? '<div class="pin-view card flat"><div data-pin-view="' + esc(it.id) + '"></div></div>'
+    ? '<div class="pin-view card flat' + (it.archetype === 'lines' ? ' wide' : '') + '"><div data-pin-view="' + esc(it.id) + '"></div></div>'
     : '<a class="pin-page card flat" href="#p/' + esc(it.id) + '">' + icon('page') + '<span>' + esc(titleOf(it)) + '</span></a>').join('') + '</div>';
-  for (const host of el.querySelectorAll('[data-pin-view]')) renderView(host, host.dataset.pinView, { compact: true, limit: 5 });
+  for (const host of el.querySelectorAll('[data-pin-view]')) {
+    const v = data.get(host.dataset.pinView);
+    renderView(host, host.dataset.pinView, { compact: true, limit: v && v.archetype === 'lines' ? 10 : 5 });
+  }
 }
 
 function renderRecent() {
