@@ -383,14 +383,14 @@ function wire(host, view, type) {
 
 function viewMenu(anchor, view, type) {
   const items = [];
-  // Today only shows things; taking a view off Today never touches its items.
+  // Board only shows things; taking a view off Board never touches its items.
   const home = view.page && get(view.page);
   const where = home ? 'It is still on “' + (home.title || 'Untitled') + '”' : 'Nothing is deleted';
-  if (view.pinned) items.push({ label: 'Remove from Today', hint: 'Only hides it here', icon: '📌', action: () => {
+  if (view.pinned) items.push({ label: 'Remove from Board', hint: 'Only hides it here', icon: '📌', action: () => {
     patch(view.id, { pinned: false });
-    toast('Removed from Today. ' + where + '.', { label: 'Undo', run: () => patch(view.id, { pinned: true }) });
+    toast('Removed from Board. ' + where + '.', { label: 'Undo', run: () => patch(view.id, { pinned: true }) });
   } });
-  else items.push({ label: 'Show on Today', icon: '📌', action: () => { patch(view.id, { pinned: true }); toast('Shown on Today.'); } });
+  else items.push({ label: 'Show on Board', icon: '📌', action: () => { patch(view.id, { pinned: true }); toast('Shown on Board.'); } });
   if (!view.keep) items.push({ label: 'Keep this view', hint: 'It is one-off now', icon: '✓', action: () => { patch(view.id, { keep: true }); toast('Kept.'); } });
   items.push({ label: 'Open on its own', icon: '↗', action: () => { location.hash = '#v/' + view.id; } });
   if (type) {

@@ -11,7 +11,7 @@ On a phone, open it in the browser and add it to the home screen (Safari: Share,
 
 - **Pages** work like Notion: write anything. `# ` makes a heading, `- ` a list, `[] ` a to-do, and `/` shows every kind of block.
 - **Claude organizes.** It works out what kinds of things are on your pages, which details each one needs, and how they connect. Then it shows them as tables, boards, lists, galleries or checklists. Tap an item to see or change everything about it.
-- **Today** shows your daily brief, what you pinned, and your recent pages.
+- **Board** shows your daily brief, what you pinned, and your recent pages.
 - **On a computer** there is a sidebar with your pages. **On a phone** there are tabs at the bottom, and items open full screen.
 - To see the views before Claude has organized anything, use **Settings, Try it out**.
 

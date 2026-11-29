@@ -119,7 +119,7 @@ const textEl = (id) => { const b = blockEl(id); return b && b.querySelector('.bt
 
 function renderMissing() {
   $('#pageCrumbs').innerHTML = '';
-  $('#pageView').innerHTML = '<p class="muted">This page was deleted or is not on this device yet.</p><p><a href="#today">Back to Today</a></p>';
+  $('#pageView').innerHTML = '<p class="muted">This page was deleted or is not on this device yet.</p><p><a href="#today">Back to Board</a></p>';
 }
 
 function render(focus) {
@@ -520,8 +520,8 @@ function pageMenu(anchor) {
   if (!p) return;
   const items = [
     p.pinned
-      ? { label: 'Remove from Today', hint: 'Only hides it there', icon: '📌', action: () => { flush(); data.patch(pageId, { pinned: false }); toast('Removed from Today. The page stays.', { label: 'Undo', run: () => data.patch(pageId, { pinned: true }) }); } }
-      : { label: 'Show on Today', icon: '📌', action: () => { flush(); data.patch(pageId, { pinned: true }); toast('Shown on Today.'); } },
+      ? { label: 'Remove from Board', hint: 'Only hides it there', icon: '📌', action: () => { flush(); data.patch(pageId, { pinned: false }); toast('Removed from Board. The page stays.', { label: 'Undo', run: () => data.patch(pageId, { pinned: true }) }); } }
+      : { label: 'Show on Board', icon: '📌', action: () => { flush(); data.patch(pageId, { pinned: true }); toast('Shown on Board.'); } },
     { label: 'New page inside', icon: '📄', action: () => { flush(); const sp = newPage({ parent: pageId }); location.hash = '#p/' + sp.id; } },
     { label: 'Move to…', icon: '↪', action: () => moveMenu(anchor) },
     { heading: '' },

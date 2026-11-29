@@ -100,7 +100,7 @@ All in `js/model.js`; this is the contract between the app and your background r
 - `event` `{ title, start, end, allDay, location, note, url, cal, color, source, attention, mark }`. All-day: `start`/`end` are `YYYY-MM-DD` and `end` is the day after (as in Google). Timed: ISO times. `source: 'calendar'` items are written only by `calendar-sync`; ones you find in his mail get `source: 'mail'` and an id starting `mail-`. `attention: true` for things he must do or check (bills, deadlines, pick-ups); `mark: true` puts an event on the year and road views.
 - `calendar` `{ name, color, calendarId, hidden }`: a Google calendar copied into the workspace. `hidden: true` hides it in the app only.
 - `period` `{ title, start, end, group, color, note }`: a stretch of days (`end` is the last day), e.g. school and daycare holidays. Shown on the road, year and 3-month views, one colour per `group`.
-- `pinned: true` on a page or view puts it on Today.
+- `pinned: true` on a page or view puts it on Board (the home screen, `#today`; it was called Today).
 
 When you organize his data: make a `type` per kind of thing, with the fields it needs and status options for its states; turn loose lines on his pages into `record`s (keep his words in `title` and `notes`); link related records; add `view`s and put `view` blocks on the pages where the items came from, so his page still reads well. Don't delete his writing unless it is now fully shown by a view on the same page.
 
