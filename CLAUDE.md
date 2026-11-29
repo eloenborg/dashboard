@@ -108,6 +108,10 @@ When you organize his data: make a `type` per kind of thing, with the fields it 
 
 When you run with the Claude key (Ask Claude runs, the daily brief, or when he asks): run `node tools/data.mjs calendar-sync`, then look through mail since the last look (`mail-search "newer_than:3d -category:promotions -category:social"`) for upcoming things he must do or check: payments and due dates, bookings and tickets, pick-ups, appointments, replies someone waits for. Add each as a `source: 'mail'` event on its date (today if it has none), with `attention: true` when he must act, and a short `note` saying what the mail said. Don't copy whole mails. Update school and daycare `period`s when new plans are out.
 
+Read each relevant mail in full (`mail-get`), not just the subject or snippet, and newsletters too: their best items are often further down. When a mail only hints at something (an event, an offer, a deadline), follow its link (web fetch, or a web search if the site is blocked) to get the date, time, place, price and who it is for.
+
+Events he might want to go to (from newsletters, announcements, tickets) go on his "Events" page as records of his Event type: date, time, place, price, status, link, where it was found, and a short note so he understands it at a glance. Don't add the same event twice; update the existing record instead. Ones he says he is interested in also get a `source: 'mail'` calendar event.
+
 ## Saved data in the app
 
 - His workspace (pages, records, types, views, briefs) goes through `js/data.js`: `get`, `all(kind)`, `put`, `patch`, `remove`. Screens listen for `dashboard:data` (changes) and `dashboard:sync` (sync status).
