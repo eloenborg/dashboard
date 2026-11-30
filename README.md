@@ -116,6 +116,19 @@ The app cannot call Claude's task directly: Anthropic does not accept those call
 
 On each device you use (phone, computer): open the dashboard, tap the gear for **Settings**, and under **Ask Claude connection** paste the Web app URL and the passphrase. Tap **Save and test**. It should say "Connected. Messages go straight to Claude."
 
+## Set up the daily brief
+
+About 3 minutes, once. This makes Claude write a fresh brief on Board every morning at 6:00.
+
+1. Go to https://claude.ai/code/routines and click **New task** (or **New routine**; choose **Set up manually** if offered).
+2. Name: `Dashboard: Daily brief`.
+3. Prompt: copy the text between the two lines in [ask-claude/brief-prompt.md](ask-claude/brief-prompt.md).
+4. Trigger: **Schedule**, **Daily**, at **06:00** (check the time zone is Copenhagen).
+5. Under **Advanced settings**: repository **eloenborg/dashboard**, cloud environment **Dashboard** (it needs the Claude key to read your mail and calendars).
+6. Click **Create**. To test it now, open the task and click **Run now**.
+
+If a morning is missed, Board labels the brief "Not updated since …".
+
 ## Safety
 
 - The token stays in your Google account (Script properties). The relay address and passphrase stay on your devices. None of them are in this public repo, and the app never puts them in its saved data.

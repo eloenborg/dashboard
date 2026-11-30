@@ -227,8 +227,10 @@ function renderBrief() {
     return;
   }
   const today = new Date().toLocaleDateString('en-CA');
-  const when = b.date === today ? 'Today' : b.date ? new Date(b.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
-  el.className = 'brief';
+  // An older brief says so, so a missed morning run is easy to notice.
+  const old = b.date && b.date < today;
+  const when = b.date === today ? 'Today' : b.date ? (old ? 'Not updated since ' : '') + new Date(b.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  el.className = 'brief' + (old ? ' stale' : '');
   el.innerHTML = '<div class="brief-head"><h2>' + esc(b.title || 'Daily brief') + '</h2><span class="muted small">' + esc(when) + '</span></div>' +
     (b.summary ? '<p class="brief-sum">' + esc(b.summary) + '</p>' : '') +
     '<div class="brief-sections">' + (b.sections || []).map((s) =>

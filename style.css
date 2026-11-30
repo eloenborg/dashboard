@@ -363,6 +363,7 @@ body { padding-top: calc(var(--top-h) + var(--safe-top)); padding-bottom: calc(v
 .brief.empty { background: transparent; border-style: dashed; }
 .brief h2 { margin: 0 0 6px; }
 .brief-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.brief.stale .brief-head .muted { color: var(--warn); }
 .brief-sum { font-size: 17px; margin: 4px 0 8px; }
 .brief-sections { display: grid; gap: 4px 28px; }
 .brief-sec h3 { margin-top: 10px; font-size: 14px; color: var(--ink-2); }
