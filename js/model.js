@@ -16,7 +16,7 @@
 //
 // Blocks live inside a page: { id, type, text, checked, view, ref }.
 
-import { all, get, put } from './data.js';
+import { all, get, put, patch, remove } from './data.js';
 import { uid } from './store.js';
 
 export const BLOCKS = [
@@ -101,8 +101,41 @@ export function types() {
   return all('type').sort((a, b) => String(a.name).localeCompare(String(b.name)));
 }
 
+// Records that are not in the bin (see trash() below).
+export function records() {
+  return all('record').filter((r) => !r.trashedAt);
+}
+
 export function recordsOf(typeId) {
-  return all('record').filter((r) => r.type === typeId);
+  return records().filter((r) => r.type === typeId);
+}
+
+// ---------------------------------------------------------------- bin
+// A record deleted by swiping it away is not deleted at once: it gets
+// `trashedAt` (a time in ms) and waits in its list's "Deleted" part for
+// TRASH_DAYS, where it can be put back. After that purgeTrash() deletes it
+// for good. Records in the bin are left out of views, search and links.
+export const TRASH_DAYS = 2;
+const TRASH_MS = TRASH_DAYS * 864e5;
+
+export function trash(id) {
+  return patch(id, { trashedAt: Date.now() });
+}
+export function untrash(id) {
+  const r = get(id);
+  if (!r) return null;
+  const { trashedAt, ...rest } = r;
+  return put(rest);
+}
+export function trashedOf(typeId) {
+  return all('record').filter((r) => r.trashedAt && (!typeId || r.type === typeId))
+    .sort((a, b) => b.trashedAt - a.trashedAt);
+}
+// Deletes for good what has been in the bin longer than TRASH_DAYS.
+export function purgeTrash(now = Date.now()) {
+  let n = 0;
+  for (const r of trashedOf()) if (now - r.trashedAt >= TRASH_MS) { remove(r.id); n++; }
+  return n;
 }
 
 export function typeOf(record) {
@@ -119,7 +152,7 @@ export function titleOf(it) {
 // referring to it, views showing its type.
 export function backlinks(id) {
   const out = [];
-  for (const r of all('record')) {
+  for (const r of records()) {
     if (r.id !== id && (r.links || []).some((l) => l.to === id)) out.push({ item: r, why: rel(r, id) });
     else if (r.id !== id) {
       const t = typeOf(r);
@@ -153,7 +186,7 @@ export function shownValues(record, keys) {
 // a result instead; see views.js.
 export function viewRecords(view) {
   const src = (view && view.source) || {};
-  let list = src.type ? recordsOf(src.type) : all('record');
+  let list = src.type ? recordsOf(src.type) : records();
   for (const f of src.filter || []) list = list.filter((r) => matches(r, f));
   const sorts = (src.sort && src.sort.length) ? src.sort : [{ field: 'title', dir: 'asc' }];
   list.sort((a, b) => {
@@ -237,7 +270,7 @@ export function search(q, limit = 40) {
     const s = score(p.title, body);
     if (s) hits.push({ item: p, score: s + 0.5, snippet: snippet(body, words[0]) });
   }
-  for (const r of all('record')) {
+  for (const r of records()) {
     const t = typeOf(r);
     const body = [r.notes || '', ...shownValues(r).map((x) => formatPlain(x.field, x.value)), t ? t.name : ''].filter(Boolean).join(' · ');
     const s = score(r.title, body);

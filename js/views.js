@@ -16,7 +16,8 @@
 // or list with their sources.
 
 import { get, patch, remove, put } from './data.js';
-import { ARCHETYPES, viewRecords, typeOf, recordsOf, newRecord, formatPlain, optionsOf, shownValues, valueOf } from './model.js';
+import { ARCHETYPES, viewRecords, typeOf, recordsOf, newRecord, formatPlain, optionsOf, shownValues, valueOf, matches,
+  trash, untrash, trashedOf, TRASH_DAYS } from './model.js';
 import { esc, safeHref, icon, isDesktop, openMenu, toast, timeAgo, boldWhen } from './ui.js';
 
 const MAX_COLUMNS = 7;
@@ -197,6 +198,8 @@ function gallery(view, type, records) {
 // ---------------------------------------------------------------- checklist
 // Works like a phone's reminders app: round tick circles, a "New item" line
 // at the bottom to type the next one straight in, ticked items folded away.
+// Slide an item to the left to delete it: it waits in a folded "deleted"
+// part for TRASH_DAYS days, where it can be put back (model.js, bin).
 
 function checklist(view, type, records, opts = {}) {
   const box = (type.fields || []).find((f) => f.type === 'checkbox');
@@ -208,7 +211,7 @@ function checklist(view, type, records, opts = {}) {
   const open = records.filter((r) => !valueOf(r, box.key)).map((r, i) => ({ r, i }))
     .sort((a, b) => ((prio(a.r) || 9) - (prio(b.r) || 9)) || (a.i - b.i)).map((x) => x.r);
   const done = records.filter((r) => valueOf(r, box.key));
-  const row = (r) => '<li class="crow' + (valueOf(r, box.key) ? ' done' : '') + '">' +
+  const row = (r) => '<li class="crow' + (valueOf(r, box.key) ? ' done' : '') + '" data-id="' + esc(r.id) + '">' +
     '<input type="checkbox" class="circle" data-check="' + esc(r.id) + '" data-field="' + esc(box.key) + '"' + (valueOf(r, box.key) ? ' checked' : '') + ' aria-label="' + esc(r.title || 'Untitled') + '">' +
     '<button type="button" class="crow-title" data-open="' + esc(r.id) + '">' + esc(r.title || 'Untitled') +
     (r.notes ? '<span class="crow-notes">' + esc(String(r.notes).split('\n')[0]) + '</span>' : '') + '</button>' +
@@ -217,8 +220,14 @@ function checklist(view, type, records, opts = {}) {
       ' title="Priority: tap to change" aria-label="Priority ' + (prio(r) || 'none') + '">' + (prio(r) || '–') + '</button>') + '</li>';
   const quick = opts.compact ? '' : '<li class="crow quick"><span class="circle ghost" aria-hidden="true"></span>' +
     '<input type="text" class="quick-add" data-quick-add enterkeyhint="done" placeholder="New ' + esc((type.name || 'item').toLowerCase()) + '" aria-label="Add a new ' + esc((type.name || 'item').toLowerCase()) + '"></li>';
+  const binned = opts.compact ? [] : trashedOf(type.id).filter((r) => (view.source.filter || []).every((f) => matches(r, f)));
+  const binRow = (r) => '<li class="crow binned"><span class="circle ghost" aria-hidden="true"></span>' +
+    '<span class="crow-title">' + esc(r.title || 'Untitled') + '<span class="crow-notes">Deleted ' + esc(timeAgo(r.trashedAt)) + '</span></span>' +
+    '<button type="button" class="link small" data-untrash="' + esc(r.id) + '">Put back</button></li>';
   return '<ul class="clist">' + open.map(row).join('') + quick + '</ul>' +
-    (done.length ? '<details class="done-list"' + (openDone.has(view.id) ? ' open' : '') + '><summary>' + done.length + ' done</summary><ul class="clist">' + done.map(row).join('') + '</ul></details>' : '');
+    (done.length ? '<details class="done-list"' + (openDone.has(view.id) ? ' open' : '') + '><summary>' + done.length + ' done</summary><ul class="clist">' + done.map(row).join('') + '</ul></details>' : '') +
+    (binned.length ? '<details class="done-list bin-list"' + (openBin.has(view.id) ? ' open' : '') + '><summary>' + binned.length + ' deleted' +
+      '<span class="bin-hint"> · gone for good after ' + TRASH_DAYS + ' days</span></summary><ul class="clist">' + binned.map(binRow).join('') + '</ul></details>' : '');
 }
 
 // Priority 1, 2 or 3 on a checklist item. The type's field with the key or
@@ -247,6 +256,7 @@ function cyclePriority(type, id) {
 // Views whose "done" part is unfolded, and the view whose quick-add line
 // should keep the cursor after the screen is drawn again.
 const openDone = new Set();
+const openBin = new Set();
 let refocus = null;
 
 // Values a new record gets so it shows in the view it was added from:
@@ -361,6 +371,8 @@ function wire(host, view, type) {
       return;
     }
     if (e.target.closest('[data-check]')) return;
+    const back = e.target.closest('[data-untrash]');
+    if (back) { untrash(back.dataset.untrash); toast('Put back.'); return; }
     const pr = e.target.closest('[data-prio]');
     if (pr) { cyclePriority(type, pr.dataset.prio); return; }
     const open = e.target.closest('[data-open]');
@@ -398,9 +410,11 @@ function wire(host, view, type) {
     host.dataset.toggleWired = '1';
     host.addEventListener('toggle', (e) => {
       if (!e.target.matches || !e.target.matches('details.done-list')) return;
-      if (e.target.open) openDone.add(host.dataset.view); else openDone.delete(host.dataset.view);
+      const set = e.target.classList.contains('bin-list') ? openBin : openDone;
+      if (e.target.open) set.add(host.dataset.view); else set.delete(host.dataset.view);
     }, true);
   }
+  wireSwipe(host);
   // drag a card to another column (computer)
   host.ondragstart = (e) => {
     const c = e.target.closest('[data-drag]');
@@ -428,6 +442,55 @@ function wire(host, view, type) {
     if (r && g) patch(r.id, { values: { ...(r.values || {}), [g.key]: col.dataset.col || null } });
   };
 }
+
+// Slide a checklist item to the left to delete it (into the bin, see
+// model.js). Works with a finger and with a mouse; up and down still scrolls.
+const SWIPE_START = 12;
+function wireSwipe(host) {
+  let s = null;
+  const reset = (li) => { li.classList.remove('swiping', 'armed'); li.style.removeProperty('--dx'); };
+  host.onpointerdown = (e) => {
+    if (e.button || s) return;
+    const li = e.target.closest('.clist .crow[data-id]');
+    if (!li || e.target.closest('input[type=text]')) return;
+    s = { li, id: li.dataset.id, x: e.clientX, y: e.clientY, dx: 0, on: false, pid: e.pointerId };
+  };
+  host.onpointermove = (e) => {
+    if (!s || e.pointerId !== s.pid) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.on) {
+      if (Math.abs(dy) > SWIPE_START && Math.abs(dy) > Math.abs(dx)) { s = null; return; }   // scrolling
+      if (dx > -SWIPE_START || Math.abs(dx) < Math.abs(dy)) return;
+      s.on = true;
+      s.li.classList.add('swiping');
+      try { s.li.setPointerCapture(e.pointerId); } catch (_) { /* fine without */ }
+    }
+    s.dx = Math.min(0, dx);
+    s.li.style.setProperty('--dx', s.dx + 'px');
+    s.li.classList.toggle('armed', -s.dx > threshold(s.li));
+  };
+  const end = (e) => {
+    if (!s || e.pointerId !== s.pid) return;
+    const { li, id, on, dx } = s;
+    s = null;
+    if (!on) return;
+    // the tap that ends a swipe must not open the item or tick it
+    const swallow = (c) => { c.preventDefault(); c.stopPropagation(); };
+    host.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => host.removeEventListener('click', swallow, true), 400);
+    if (e.type === 'pointerup' && -dx > threshold(li)) {
+      li.style.setProperty('--dx', -li.offsetWidth + 'px');
+      li.classList.add('gone');
+      setTimeout(() => {
+        trash(id);
+        toast('Deleted. Kept ' + TRASH_DAYS + ' days under “deleted”.', { label: 'Undo', run: () => untrash(id) });
+      }, 180);
+    } else reset(li);
+  };
+  host.onpointerup = end;
+  host.onpointercancel = end;
+}
+function threshold(li) { return Math.min(110, li.offsetWidth * 0.35); }
 
 function viewMenu(anchor, view, type) {
   const items = [];

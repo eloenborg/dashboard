@@ -910,3 +910,19 @@ button.th:hover { color: var(--ink); }
   .cal-title { flex: 1 1 auto; font-size: 22px; }
   .cal-zoom { flex: 1 1 100%; justify-content: space-between; margin-left: 0; }
 }
+
+/* Checklist: slide an item left to delete it */
+.clist .crow[data-id] { position: relative; touch-action: pan-y; }
+.clist .crow.swiping { overflow: hidden; user-select: none; -webkit-user-select: none; }
+.clist .crow.swiping > * { transform: translateX(var(--dx, 0)); }
+.clist .crow.gone > * { transition: transform .18s ease-in; }
+.clist .crow.swiping::after {
+  content: 'Delete'; position: absolute; top: 0; bottom: 0; right: 0;
+  width: calc(-1 * var(--dx, 0px)); display: flex; align-items: center; justify-content: flex-end;
+  padding-right: 14px; box-sizing: border-box; overflow: hidden; white-space: nowrap;
+  background: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--ink); font-weight: 600; font-size: 14px;
+  border-radius: 8px;
+}
+.clist .crow.swiping.armed::after { background: var(--bad); color: var(--on-ink); }
+.clist .crow.binned .crow-title { color: var(--muted); }
+.bin-hint { color: var(--faint); font-size: 12.5px; }

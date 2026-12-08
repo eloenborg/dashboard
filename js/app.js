@@ -23,7 +23,7 @@ import { initRecord, openRecord, closeRecord } from './record.js';
 import { renderView } from './views.js';
 import { initCalendar, renderCalendar } from './calendar.js';
 import { loadData, startSync, sync, isDataConnected, get, all } from './data.js';
-import { newPage, childPages, topPages, search, titleOf } from './model.js';
+import { newPage, childPages, topPages, search, titleOf, purgeTrash } from './model.js';
 import { $, $$, esc, icon, fillIcons, isDesktop, closeMenu, menuOpen } from './ui.js';
 
 const SCREEN_OF = { today: 'home', ask: 'ask', page: 'page', view: 'view', pages: 'pages', search: 'pages', settings: 'settings', calendar: 'calendar' };
@@ -300,6 +300,8 @@ function init() {
   initCalendar();
   registerServiceWorker();
   loadData().then(() => {
+    purgeTrash();
+    setInterval(purgeTrash, 36e5);
     const r = parse();
     if (r.name === 'page') revealInTree(r.id);
     renderTree($('#pageTree'), false);

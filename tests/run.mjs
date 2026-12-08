@@ -474,6 +474,25 @@ await check('tools/data.mjs (Claude\'s door) pushes and pulls through the gatewa
 const model = await import(pathToFileURL(join(ROOT, 'js/model.js')).href);
 const sample = await import(pathToFileURL(join(ROOT, 'js/sample.js')).href);
 
+await check('model: a deleted list item waits in the bin for 2 days, can be put back, then goes for good', async () => {
+  data._reset();
+  await data.loadData();
+  data.setGatewayConfig({});
+  sample.addSample();
+  const view = data.all('view').find((v) => !v.source.filter.length);
+  const r = model.viewRecords(view)[0];
+  const n = model.viewRecords(view).length;
+  model.trash(r.id);
+  must(model.viewRecords(view).length === n - 1, 'gone from the view');
+  must(!model.search(r.title).some((h) => h.item.id === r.id), 'gone from search');
+  must(model.trashedOf(r.type).some((x) => x.id === r.id), 'in the bin');
+  must(model.purgeTrash(Date.now() + 864e5) === 0 && data.get(r.id), 'kept after 1 day');
+  model.untrash(r.id);
+  must(model.viewRecords(view).length === n && !data.get(r.id).trashedAt, 'put back');
+  model.trash(r.id);
+  must(model.purgeTrash(Date.now() + 2 * 864e5 + 1) === 1 && !data.get(r.id), 'deleted for good after 2 days');
+});
+
 await check('model: views filter, sort and group records of a type; search finds pages and items', async () => {
   data._reset();
   await data.loadData();

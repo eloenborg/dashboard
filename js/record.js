@@ -4,7 +4,7 @@
 // links to and what links to it.
 
 import * as data from './data.js';
-import { typeOf, optionsOf, backlinks, titleOf, recordsOf } from './model.js';
+import { typeOf, optionsOf, backlinks, titleOf, recordsOf, records } from './model.js';
 import { $, esc, icon, timeAgo, safeHref, EDITABLE, editableText, toast, openMenu } from './ui.js';
 
 let recordId = null;
@@ -200,7 +200,7 @@ function linkMenu(anchor, key) {
   const r = data.get(recordId);
   const cur = r.values && r.values[key];
   const have = new Set(Array.isArray(cur) ? cur : cur ? [cur] : []);
-  const pool = (f && f.to ? recordsOf(f.to) : data.all('record')).filter((x) => x.id !== r.id && !have.has(x.id))
+  const pool = (f && f.to ? recordsOf(f.to) : records()).filter((x) => x.id !== r.id && !have.has(x.id))
     .sort((a, b) => String(a.title).localeCompare(String(b.title))).slice(0, 60);
   openMenu(anchor, pool.length ? pool.map((x) => ({ label: titleOf(x), action: () => {
     change({ values: { [key]: [...have, x.id] } });

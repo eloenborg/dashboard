@@ -355,6 +355,20 @@ await check('a checklist works like reminders: type a new item in, tick it off',
   await list.locator('.crow', { hasText: lastTitle }).locator('[data-prio]').click();
   await list.locator('.crow', { hasText: lastTitle }).locator('[data-prio]').click();
   await w.waitForFunction(() => !document.querySelector('#pageView .view.arch-checklist .prio.p1, #pageView .view.arch-checklist .prio.p2, #pageView .view.arch-checklist .prio.p3'));
+  // slide an item to the left: it goes to "deleted", and can be put back
+  const victim = list.locator('.crow:not(.quick) >> nth=0');
+  const vTitle = await victim.locator('.crow-title').textContent();
+  const bb = await victim.boundingBox();
+  await w.mouse.move(bb.x + bb.width * 0.6, bb.y + bb.height / 2);
+  await w.mouse.down();
+  for (let i = 1; i <= 10; i++) await w.mouse.move(bb.x + bb.width * 0.6 - i * 25, bb.y + bb.height / 2);
+  await w.mouse.up();
+  await w.waitForSelector('#pageView .view.arch-checklist .bin-list');
+  must(!(await w.locator('#pageView .view.arch-checklist >> nth=0').locator('.clist >> nth=0').textContent()).includes(vTitle), 'the item left the list');
+  must(await w.isHidden('#panel:not([hidden])'), 'the swipe did not open the item');
+  await w.click('#pageView .view.arch-checklist .bin-list summary');
+  await w.click('#pageView .view.arch-checklist .bin-list [data-untrash]');
+  await w.waitForFunction((t) => [...document.querySelectorAll('#pageView .view.arch-checklist .clist .crow:not(.binned) .crow-title')].some((b) => b.textContent.startsWith(t)) && !document.querySelector('#pageView .view.arch-checklist .bin-list'), vTitle);
   await w.click(v + ' >> [data-arch="table"]');
   await w.waitForSelector('#pageView .view.arch-table');
 });
