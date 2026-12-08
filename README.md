@@ -118,12 +118,12 @@ On each device you use (phone, computer): open the dashboard, tap the gear for *
 
 ## Set up the daily brief
 
-About 3 minutes, once. This makes Claude write a fresh brief on Board every morning at 6:00.
+About 3 minutes, once. This makes Claude write a fresh brief on Board every morning at 5:00.
 
 1. Go to https://claude.ai/code/routines and click **New task** (or **New routine**; choose **Set up manually** if offered).
 2. Name: `Dashboard: Daily brief`.
 3. Prompt: copy the text between the two lines in [ask-claude/brief-prompt.md](ask-claude/brief-prompt.md).
-4. Trigger: **Schedule**, **Daily**, at **06:00** (check the time zone is Copenhagen).
+4. Trigger: **Schedule**, **Daily**, at **05:00** (check the time zone is Copenhagen).
 5. Under **Advanced settings**: repository **eloenborg/dashboard**, cloud environment **Dashboard** (it needs the Claude key to read your mail and calendars).
 6. Click **Create**. To test it now, open the task and click **Run now**.
 

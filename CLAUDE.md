@@ -74,7 +74,7 @@ If a push to `main` is refused, push your branch, open a pull request, and tell 
 | `tools/data.mjs` | Your door to the data, mail and calendars in a session (Claude key). |
 | `ask-claude/relay.gs` | The relay. Ebbe pastes it into Apps Script; the app does not load it. |
 | `ask-claude/routine-prompt.md` | The prompt of the scheduled task. Kept short; it points here. |
-| `ask-claude/brief-prompt.md` | The prompt of the daily 6:00 brief task. |
+| `ask-claude/brief-prompt.md` | The prompt of the daily 5:00 brief task. |
 | `tests/run.mjs` | Required checks, plain Node. Also run by Actions before publishing. |
 | `tests/fake-google.mjs` | A stand-in for Google, so the gateway can be tested in Node. |
 | `tests/browser.mjs` | Optional browser checks (Playwright). |
@@ -115,7 +115,7 @@ Events he might want to go to (from newsletters, announcements, tickets) go on h
 
 ## The daily brief
 
-A scheduled task, "Dashboard: Daily brief", runs every morning at 6:00 Copenhagen time (prompt: `ask-claude/brief-prompt.md`, set-up: README, "Set up the daily brief"). Ask Claude runs may also write the day's brief when it is missing.
+A scheduled task, "Dashboard: Daily brief", runs every morning at 5:00 Copenhagen time (prompt: `ask-claude/brief-prompt.md`, set-up: README, "Set up the daily brief"). Ask Claude runs may also write the day's brief when it is missing.
 
 1. `node tools/data.mjs calendar-sync`, then the mail steps in "Keeping the calendar up to date".
 2. Write one `brief` item with id `brief-YYYY-MM-DD` (today in Copenhagen), title like "Monday 30 November", a one- or two-sentence `summary`, and sections such as "Do today", "Coming up" (about two weeks), "Good to know" and "Still open" (overdue `attention` events and open to-dos). Carry over what is still open from the last brief; drop what is done or past.
