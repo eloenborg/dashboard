@@ -233,7 +233,7 @@ function renderBrief() {
   const old = b.date && b.date < today;
   const when = b.date === today ? 'Today' : b.date ? (old ? 'Not updated since ' : '') + new Date(b.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
   el.className = 'brief' + (old ? ' stale' : '');
-  // Each line is one short row (a colour dot and the text cut to one line).
+  // Each line is one short row (the text in its colour, cut to one line).
   // Tapping it opens a floating card with the whole text and its links.
   briefItems = [];
   el.innerHTML = '<div class="brief-head"><h2>' + esc(b.title || 'Daily brief') + '</h2><span class="muted small">' + esc(when) + '</span></div>' +
@@ -241,7 +241,7 @@ function renderBrief() {
     '<div class="brief-sections">' + (b.sections || []).map((s) =>
       '<section class="brief-sec"><h3>' + esc(s.title || '') + '</h3><ul>' + (s.items || []).map((it) => {
         const i = briefItems.push({ it, sec: s.title || '' }) - 1;
-        return '<li><button type="button" class="bi ' + lineClass(it) + '" data-bi="' + i + '"><span class="bi-dot"></span>' +
+        return '<li><button type="button" class="bi ' + lineClass(it) + '" data-bi="' + i + '">' +
           '<span class="bi-text">' + boldWhen(esc(it.short || it.text || '')) + '</span></button></li>';
       }).join('') + '</ul></section>').join('') + '</div>';
   if (!el.dataset.wired) {
