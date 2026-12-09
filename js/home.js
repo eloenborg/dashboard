@@ -3,10 +3,12 @@
 // Ask Claude (#ask, its own screen): the box and the recent messages.
 //
 // The brief is an item of kind "brief" that Claude's morning run writes:
-//   { date: 'YYYY-MM-DD', title, sections: [{ title, items: [{ text, url, source, sourceUrl, ref, color, attention }] }] }
+//   { date: 'YYYY-MM-DD', title, sections: [{ title, items: [{ text, short, url, source, sourceUrl, ref, color, attention }] }] }
 // A line is coloured as in the calendar (its own colour, else its ref event's,
 // else amber for mail); attention (its own or the event's) makes it bright red.
 // Dates and times in the text are bold and keep the plain text colour.
+// On Today each line is one short row (its `short`, else its text cut to one
+// line); tapping it opens a floating card with the whole text and links.
 
 import { state } from './store.js';
 import * as data from './data.js';
@@ -231,15 +233,73 @@ function renderBrief() {
   const old = b.date && b.date < today;
   const when = b.date === today ? 'Today' : b.date ? (old ? 'Not updated since ' : '') + new Date(b.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
   el.className = 'brief' + (old ? ' stale' : '');
+  // Each line is one short row (a colour dot and the text cut to one line).
+  // Tapping it opens a floating card with the whole text and its links.
+  briefItems = [];
   el.innerHTML = '<div class="brief-head"><h2>' + esc(b.title || 'Daily brief') + '</h2><span class="muted small">' + esc(when) + '</span></div>' +
     (b.summary ? '<p class="brief-sum">' + esc(b.summary) + '</p>' : '') +
     '<div class="brief-sections">' + (b.sections || []).map((s) =>
       '<section class="brief-sec"><h3>' + esc(s.title || '') + '</h3><ul>' + (s.items || []).map((it) => {
-        const href = safeHref(it.url);
-        const text = boldWhen(esc(it.text || ''));
-        return '<li><span class="' + lineClass(it) + '">' + (href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + text + '</a>' : text) +
-          '</span>' + sourceLabel(it) + '</li>';
+        const i = briefItems.push({ it, sec: s.title || '' }) - 1;
+        return '<li><button type="button" class="bi ' + lineClass(it) + '" data-bi="' + i + '"><span class="bi-dot"></span>' +
+          '<span class="bi-text">' + boldWhen(esc(it.short || it.text || '')) + '</span></button></li>';
       }).join('') + '</ul></section>').join('') + '</div>';
+  if (!el.dataset.wired) {
+    el.dataset.wired = '1';
+    el.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-bi]');
+      if (btn) { e.stopPropagation(); openBriefPop(btn); }
+    });
+  }
+}
+
+let briefItems = [];
+
+// The floating card for one brief line, next to the line on a computer and
+// at the bottom of the screen on a phone. Closes on a tap outside or Escape.
+function openBriefPop(btn) {
+  const entry = briefItems[+btn.dataset.bi];
+  if (!entry) return;
+  const { it, sec } = entry;
+  const pop = $('#briefPop');
+  if (pop.dataset.for === btn.dataset.bi && !pop.hidden) { closeBriefPop(); return; }
+  if (!pop.dataset.wired) {
+    pop.dataset.wired = '1';
+    document.addEventListener('click', (e) => { if (!pop.hidden && !pop.contains(e.target)) closeBriefPop(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) closeBriefPop(); });
+    window.addEventListener('hashchange', closeBriefPop);
+    window.addEventListener('resize', closeBriefPop);
+  }
+  for (const b of document.querySelectorAll('.bi.open')) b.classList.remove('open');
+  btn.classList.add('open');
+  pop.dataset.for = btn.dataset.bi;
+  const href = safeHref(it.url);
+  const src = sourceLabel(it);
+  pop.className = 'brief-pop ' + lineClass(it);
+  pop.innerHTML = '<button type="button" class="iconbtn brief-pop-x" aria-label="Close">×</button>' +
+    (sec ? '<p class="brief-pop-kicker">' + esc(sec) + '</p>' : '') +
+    '<p class="brief-pop-text">' + boldWhen(esc(it.text || it.short || '')) + '</p>' +
+    ((href || src) ? '<p class="brief-pop-links">' +
+      (href ? '<a class="primary small" href="' + esc(href) + '" target="_blank" rel="noopener">Open ↗</a>' : '') + src + '</p>' : '');
+  pop.querySelector('.brief-pop-x').addEventListener('click', closeBriefPop);
+  pop.hidden = false;
+  // On a computer it floats just under (or above) the line it belongs to.
+  if (window.matchMedia('(min-width: 900px)').matches) {
+    const r = btn.getBoundingClientRect();
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    let top = r.bottom + 6;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  } else {
+    pop.style.left = pop.style.top = '';
+  }
+}
+
+function closeBriefPop() {
+  $('#briefPop').hidden = true;
+  for (const b of document.querySelectorAll('.bi.open')) b.classList.remove('open');
 }
 
 // The colour class of a brief line (see the top of this file).

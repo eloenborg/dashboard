@@ -448,6 +448,26 @@ await check('desktop: the calendar zooms from a day out to the years, and back i
   await w.keyboard.press('Escape');
 });
 
+await check('desktop: brief lines are one short row; a click opens a floating card', async () => {
+  await w.evaluate(async () => {
+    const d = await import('./js/data.js');
+    const today = new Date().toLocaleDateString('en-CA');
+    d.put({ id: 'brief-sample', kind: 'brief', date: today, title: 'Sample day', summary: 'Sample summary.',
+      sections: [{ title: 'Do today', items: [{ text: 'Sample item with a long text that goes on and on to show the whole thing only in the card', short: 'Sample item', url: 'https://example.com/a', source: 'mail', attention: true }] }] });
+  });
+  await w.goto(BASE + '#today');
+  await w.waitForSelector('#briefCard .bi.urgent');
+  must(!/goes on and on/.test(await w.textContent('#briefCard')), 'the row shows the short text only');
+  await w.click('#briefCard .bi');
+  await w.waitForSelector('#briefPop:not([hidden])');
+  const t = await w.textContent('#briefPop');
+  must(/goes on and on/.test(t) && /Do today/.test(t) && /Open/.test(t), t);
+  must(await w.locator('#briefPop a[href="https://example.com/a"]').count() === 1, 'link in the card');
+  await w.mouse.click(5, 5);
+  must(await w.isHidden('#briefPop'), 'a click outside closes it');
+  await w.evaluate(async () => { const d = await import('./js/data.js'); d.remove('brief-sample'); });
+});
+
 await check('desktop: a lines view on Board lists items as text lines, from today on', async () => {
   await w.evaluate(async () => {
     const d = await import('./js/data.js');
