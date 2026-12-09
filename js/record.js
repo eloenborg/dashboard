@@ -4,12 +4,17 @@
 // links to and what links to it.
 
 import * as data from './data.js';
-import { typeOf, optionsOf, backlinks, titleOf, recordsOf, records } from './model.js';
+import { typeOf, optionsOf, backlinks, titleOf, recordsOf, records,
+  partsCount, groupDone, setPart, nextPart, partsValues, checkValues } from './model.js';
 import { $, esc, icon, timeAgo, safeHref, EDITABLE, editableText, toast, openMenu } from './ui.js';
 
 let recordId = null;
 let saveTimer = null;
 let pending = null;
+// Groups of a parts field that are unfolded: 'recordId|key|groupIndex'.
+// The first group not done yet is unfolded until one is chosen.
+const openParts = new Set();
+const touchedParts = new Set();
 
 export function initRecord() {
   const body = $('#panelBody');
@@ -72,7 +77,7 @@ function render() {
   body.innerHTML = head(t ? (t.name || 'Item') : (r.kind === 'record' ? 'Item' : titleOf(r))) +
     '<div class="rec">' +
       '<h2 class="rec-title" contenteditable="' + EDITABLE + '" data-ph="Untitled" spellcheck="true">' + esc(r.title || '') + '</h2>' +
-      (fields.length ? '<dl class="props">' + fields.map((f) => '<div class="prop"><dt>' + esc(f.label || f.key) + '</dt><dd>' + editor(f, r.values ? r.values[f.key] : undefined) + '</dd></div>').join('') + '</dl>'
+      (fields.length ? '<dl class="props">' + fields.map((f) => '<div class="prop' + (f.type === 'parts' ? ' wide' : '') + '"><dt>' + esc(f.label || f.key) + '</dt><dd>' + editor(f, r.values ? r.values[f.key] : undefined) + '</dd></div>').join('') + '</dl>'
         : '<p class="muted small">No fields yet. Claude adds the fields this kind of item needs when it organizes your data.</p>') +
       '<label class="notes-label" for="recNotes">Notes</label>' +
       '<textarea id="recNotes" class="notes" rows="3" placeholder="Anything else about it">' + esc(r.notes || '') + '</textarea>' +
@@ -80,6 +85,45 @@ function render() {
       (back.length ? '<h3>Linked from</h3><ul class="plinks">' + back.map((x) => '<li><a href="' + hrefOf(x.item) + '">' + icon(x.item.kind === 'page' ? 'page' : 'link') + esc(titleOf(x.item)) + '</a> <span class="muted small">' + esc(x.why) + '</span></li>').join('') + '</ul>' : '') +
       '<p class="meta muted small">' + esc(made(r)) + '</p>' +
     '</div>';
+  for (const el of body.querySelectorAll('[data-indet]')) el.indeterminate = true;
+}
+
+// A parts field: groups with a tick box each (ticks all its items), unfolded
+// to tick single items, and a button that ticks the next part.
+function partsEditor(f, v) {
+  const groups = Array.isArray(v) ? v : [];
+  if (!groups.length) return '<span class="muted small">Nothing to tick off yet.</span>';
+  const c = partsCount(v);
+  const next = nextPart(v);
+  const k = recordId + '|' + f.key + '|';
+  if (!touchedParts.has(recordId + '|' + f.key) && next) openParts.add(k + next.gi);
+  return '<div class="parts" data-parts="' + esc(f.key) + '">' +
+    '<div class="parts-top"><span class="muted small">' + c.done + ' of ' + c.total + ' done</span>' +
+    (next ? '<button type="button" class="link small" data-pnext>✓ ' + esc(next.label) + '</button>' : '') + '</div>' +
+    groups.map((g, gi) => {
+      const items = Array.isArray(g.items) ? g.items : [];
+      const n = items.filter((x) => x && x.done).length;
+      const done = groupDone(g);
+      const open = items.length && openParts.has(k + gi);
+      return '<div class="pgroup' + (done ? ' done' : '') + '">' +
+        '<div class="pg-head"><input type="checkbox" data-pg="' + gi + '"' + (done ? ' checked' : '') + (!done && n ? ' data-indet' : '') + ' aria-label="' + esc(g.title || 'Part ' + (gi + 1)) + '">' +
+        (items.length ? '<button type="button" class="pg-title" data-pfold="' + gi + '" aria-expanded="' + !!open + '">' + esc(g.title || 'Part ' + (gi + 1)) +
+          '<span class="muted small"> ' + n + '/' + items.length + '</span><span class="pg-caret">' + (open ? '▾' : '▸') + '</span></button>'
+          : '<span class="pg-title">' + esc(g.title || 'Part ' + (gi + 1)) + '</span>') + '</div>' +
+        (open ? '<ul class="pitems">' + items.map((x, ii) => '<li class="' + (x.done ? 'done' : '') + '"><label><input type="checkbox" data-pi="' + gi + '.' + ii + '"' + (x.done ? ' checked' : '') + '>' +
+          '<span>' + esc(x.title || String(ii + 1)) + '</span></label></li>').join('') + '</ul>' : '') +
+        '</div>';
+    }).join('') + '</div>';
+}
+
+function changeParts(key, gi, ii, done) {
+  const r = data.get(recordId);
+  const f = fieldOf(key);
+  if (!r || !f) return;
+  const before = r.values && r.values[key];
+  change({ values: partsValues(typeOf(r), f, before, setPart(before, gi, ii, done)) });
+  flush();
+  render();
 }
 
 function head(kind) {
@@ -112,6 +156,7 @@ function editor(f, v) {
       const cur = (v && typeof v === 'object' && v.currency) || f.currency || '';
       return '<span class="with-unit"><input type="number" inputmode="decimal" step="any"' + k + ' data-kind="money" data-currency="' + esc(cur) + '" value="' + val(amount) + '">' + (cur ? '<span class="unit">' + esc(cur) + '</span>' : '') + '</span>';
     }
+    case 'parts': return partsEditor(f, v);
     case 'date': return '<input type="date"' + k + ' value="' + val(v ? String(v).slice(0, 10) : '') + '">';
     case 'checkbox': return '<input type="checkbox"' + k + (v ? ' checked' : '') + '>';
     case 'rating': return '<span class="stars"' + k + '>' + [1, 2, 3, 4, 5].map((n) => '<button type="button" class="star' + (Number(v) >= n ? ' on' : '') + '" data-star="' + n + '" aria-label="' + n + ' of 5">★</button>').join('') + '</span>';
@@ -163,7 +208,22 @@ function onInput(e) {
 
 function onChange(e) {
   const t = e.target;
-  if (t.dataset.f && (t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'date')) {
+  const parts = t.closest('[data-parts]');
+  if (parts && (t.dataset.pg !== undefined || t.dataset.pi !== undefined)) {
+    if (t.dataset.pg !== undefined) changeParts(parts.dataset.parts, Number(t.dataset.pg), null, t.checked);
+    else { const [gi, ii] = t.dataset.pi.split('.').map(Number); changeParts(parts.dataset.parts, gi, ii, t.checked); }
+    return;
+  }
+  if (t.dataset.f && t.type === 'checkbox') {
+    // ticking a box may tick the parts it completes (model.js, checkValues)
+    const r = data.get(recordId);
+    flush();
+    change({ values: checkValues(typeOf(r), (data.get(recordId) || r).values, t.dataset.f, t.checked) });
+    flush();
+    if (t.checked) render();
+    return;
+  }
+  if (t.dataset.f && (t.tagName === 'SELECT' || t.type === 'date')) {
     change({ values: { [t.dataset.f]: readInput(t) } });
     flush();
   }
@@ -171,6 +231,23 @@ function onChange(e) {
 
 function onClick(e) {
   if (e.target.closest('[data-close]')) { close(); return; }
+  const fold = e.target.closest('[data-pfold]');
+  if (fold) {
+    const key = fold.closest('[data-parts]').dataset.parts;
+    const k = recordId + '|' + key + '|' + fold.dataset.pfold;
+    touchedParts.add(recordId + '|' + key);
+    if (openParts.has(k)) openParts.delete(k); else openParts.add(k);
+    render();
+    return;
+  }
+  const pn = e.target.closest('[data-pnext]');
+  if (pn) {
+    const key = pn.closest('[data-parts]').dataset.parts;
+    const r = data.get(recordId);
+    const nx = nextPart(r && r.values && r.values[key]);
+    if (nx) changeParts(key, nx.gi, nx.ii, true);
+    return;
+  }
   const star = e.target.closest('[data-star]');
   if (star) {
     const key = star.parentElement.dataset.f;

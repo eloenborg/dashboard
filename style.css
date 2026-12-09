@@ -658,6 +658,26 @@ button.th:hover { color: var(--ink); }
 .meta { margin-top: 22px; }
 @media (max-width: 899px) { .prop { grid-template-columns: 112px 1fr; } .rec { padding: 14px 16px 40px; } }
 
+/* a parts field (e.g. seasons and their episodes): full width in the panel */
+.prop.wide { grid-template-columns: 1fr; align-items: start; gap: 4px; padding: 6px 0; }
+.parts { display: flex; flex-direction: column; gap: 2px; }
+.parts-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px 4px; flex-wrap: wrap; }
+.parts .link { text-align: left; }
+.pgroup { border-radius: 10px; background: var(--side); }
+.pg-head { display: flex; align-items: center; min-height: 40px; }
+.pg-title { flex: 1; min-width: 0; background: none; border: 0; padding: 8px 8px 8px 0; text-align: left; font-size: 15.5px; color: var(--ink); display: flex; gap: 6px; align-items: baseline; }
+.pg-caret { margin-left: auto; color: var(--muted); }
+.pgroup.done .pg-title { color: var(--faint); text-decoration: line-through; }
+.pitems { list-style: none; margin: 0; padding: 0 8px 8px 8px; }
+.pitems li { border-top: 1px solid var(--line); }
+.pitems label { display: flex; align-items: center; gap: 2px; padding: 7px 0; font-size: 15px; cursor: pointer; }
+.pitems li.done span { color: var(--faint); text-decoration: line-through; }
+/* progress of a parts field in views */
+.prog { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.prog-bar { display: inline-block; width: 42px; height: 5px; border-radius: 9px; background: var(--line); overflow: hidden; }
+.prog-bar > span { display: block; height: 100%; background: var(--accent); }
+.prog.full .prog-bar > span { background: var(--good); }
+
 /* ============================================================
    SEARCH, MENUS, TOASTS
    ============================================================ */

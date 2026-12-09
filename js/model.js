@@ -36,7 +36,7 @@ export const TEXT_BLOCKS = new Set(['text', 'h1', 'h2', 'h3', 'bullet', 'number'
 export const LIST_BLOCKS = new Set(['bullet', 'number', 'todo']);
 
 export const FIELD_TYPES = ['text', 'number', 'quantity', 'money', 'date', 'status', 'select', 'tags',
-  'checkbox', 'rating', 'url', 'link', 'image'];
+  'checkbox', 'rating', 'url', 'link', 'image', 'parts'];
 
 export const ARCHETYPES = [
   { key: 'table', label: 'Table', icon: '▦' },
@@ -315,6 +315,7 @@ export function formatPlain(field, v) {
       return ids.map((id) => titleOf(get(id))).filter(Boolean).join(', ');
     }
     case 'tags': return (Array.isArray(v) ? v : [v]).join(', ');
+    case 'parts': { const c = partsCount(v); return c.total ? c.done + '/' + c.total : ''; }
     case 'status': case 'select': {
       const o = (field.options || []).find((x) => (x.key ?? x) === v);
       return o ? (o.label ?? o) : String(v);
@@ -326,4 +327,87 @@ export function formatPlain(field, v) {
 // The options of a status or select field as [{ key, label, color }].
 export function optionsOf(field) {
   return (field.options || []).map((o) => (typeof o === 'string' ? { key: o, label: o } : { key: o.key ?? o.label, label: o.label ?? o.key, color: o.color }));
+}
+
+// ---------------------------------------------------------------- parts
+// A `parts` field is a checklist inside one item, in groups:
+//   [{ title, done, items: [{ title, done }] }]
+// e.g. the chapters of something, or seasons with their episodes. A group
+// with items is done when all its items are; one without items counts as
+// a single part. The field may name `completes: '<checkbox key>'`: that box
+// is ticked when every part is done (and unticked when one is undone).
+
+function partsList(v) { return Array.isArray(v) ? v.filter((g) => g && typeof g === 'object') : []; }
+function groupItems(g) { return Array.isArray(g.items) ? g.items.filter((x) => x && typeof x === 'object') : []; }
+
+export function groupDone(g) {
+  const items = groupItems(g);
+  return items.length ? items.every((x) => x.done) : !!g.done;
+}
+
+export function partsCount(v) {
+  let done = 0, total = 0;
+  for (const g of partsList(v)) {
+    const items = groupItems(g);
+    if (items.length) { total += items.length; done += items.filter((x) => x.done).length; }
+    else { total++; if (g.done) done++; }
+  }
+  return { done, total };
+}
+
+export function partsComplete(v) {
+  const c = partsCount(v);
+  return c.total > 0 && c.done === c.total;
+}
+
+// A copy of v with one part ticked or unticked: item ii of group gi, or the
+// whole group gi (and all its items) when ii is null.
+export function setPart(v, gi, ii, done) {
+  return partsList(v).map((g, i) => {
+    if (i !== gi) return g;
+    const items = groupItems(g);
+    if (ii === null || ii === undefined) return { ...g, done: !!done, items: items.map((x) => ({ ...x, done: !!done })) };
+    const next = items.map((x, j) => (j === ii ? { ...x, done: !!done } : x));
+    return { ...g, items: next, done: next.length > 0 && next.every((x) => x.done) };
+  });
+}
+
+export function setAllParts(v, done) {
+  return partsList(v).map((g) => ({ ...g, done: !!done, items: groupItems(g).map((x) => ({ ...x, done: !!done })) }));
+}
+
+// The first part not done yet: { gi, ii, label } (ii null for a group without items), or null.
+export function nextPart(v) {
+  const list = partsList(v);
+  for (let gi = 0; gi < list.length; gi++) {
+    const g = list[gi];
+    const items = groupItems(g);
+    if (!items.length) { if (!g.done) return { gi, ii: null, label: g.title || 'Part ' + (gi + 1) }; continue; }
+    const ii = items.findIndex((x) => !x.done);
+    if (ii >= 0) return { gi, ii, label: (g.title ? g.title + ' · ' : '') + (items[ii].title || String(ii + 1)) };
+  }
+  return null;
+}
+
+// The values to save when a parts field changes: the field, plus the
+// checkbox it completes (if any).
+export function partsValues(type, field, before, after) {
+  const out = { [field.key]: after };
+  const box = field.completes && ((type && type.fields) || []).find((f) => f.key === field.completes && f.type === 'checkbox');
+  if (box) {
+    if (partsComplete(after)) out[box.key] = true;
+    else if (partsComplete(before)) out[box.key] = false;
+  }
+  return out;
+}
+
+// The values to save when a checkbox is ticked: parts fields that it
+// completes are all ticked too.
+export function checkValues(type, values, key, checked) {
+  const out = { ...(values || {}), [key]: checked };
+  if (!checked) return out;
+  for (const f of (type && type.fields) || []) {
+    if (f.type === 'parts' && f.completes === key && partsList(out[f.key]).length) out[f.key] = setAllParts(out[f.key], true);
+  }
+  return out;
 }

@@ -20,7 +20,11 @@ export function addSample() {
     { key: 'rating', label: 'Rating', type: 'rating' },
     { key: 'done', label: 'Checked', type: 'checkbox' },
     { key: 'link', label: 'Goes with', type: 'link', to: typeId },
+    { key: 'labels', label: 'Labels', type: 'tags' },
+    { key: 'parts', label: 'Parts', type: 'parts', completes: 'done' },
   ] });
+  const parts = (n, m, done) => Array.from({ length: n }, (_, g) => ({ title: 'Part ' + (g + 1),
+    items: Array.from({ length: m }, (_, i) => ({ title: 'Step ' + (i + 1), done: g * m + i < done })) }));
   const ids = 'ABCDEFGH'.split('').map(() => uid());
   const rows = [
     ['wanted', 'Group A', 0, 4.5, 0], ['owned', 'Group A', 2, 4.5, 4], ['owned', 'Group B', 1, 12, 5],
@@ -29,7 +33,9 @@ export function addSample() {
   ];
   rows.forEach(([status, group, qty, price, rating], i) => put({
     id: ids[i], kind: 'record', sample: true, type: typeId, title: 'Item ' + 'ABCDEFGH'[i], links: [],
-    values: { status, group, qty, price: { amount: price, currency: 'EUR' }, rating: rating || null, done: i % 3 === 0, link: i ? [ids[i - 1]] : [] },
+    values: { status, group, qty, price: { amount: price, currency: 'EUR' }, rating: rating || null, done: i % 3 === 0, link: i ? [ids[i - 1]] : [],
+      labels: [['Type A'], ['Type A', 'Type B'], ['Type B'], [], ['Type A', 'Type C'], ['Type A'], ['Type C'], ['Type B']][i],
+      ...(i === 1 ? { parts: parts(2, 3, 2) } : i === 2 ? { parts: parts(1, 4, 0) } : {}) },
   }));
   const v1 = uid(), v2 = uid(), v3 = uid();
   put({ id: v1, kind: 'view', sample: true, title: 'All sample items', archetype: 'table', source: { type: typeId, filter: [], sort: [] }, show: [], keep: true, page: pageId });

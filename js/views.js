@@ -3,7 +3,9 @@
 //
 //   table      rows and columns; on narrow screens every row becomes a card
 //   board      columns by a status or select field; drag cards between columns
-//              on a computer, swipe between columns on a phone
+//              on a computer, swipe between columns on a phone. Grouped by a
+//              tags field, an item shows in a column per tag, and the columns
+//              with the most items come first (no dragging then).
 //   list       compact rows with the main values as chips
 //   gallery    cards in a grid, with a picture if the type has an image field
 //   checklist  tick boxes, for types with a checkbox field
@@ -17,7 +19,7 @@
 
 import { get, patch, remove, put } from './data.js';
 import { ARCHETYPES, viewRecords, typeOf, recordsOf, newRecord, formatPlain, optionsOf, shownValues, valueOf, matches,
-  trash, untrash, trashedOf, TRASH_DAYS } from './model.js';
+  trash, untrash, trashedOf, TRASH_DAYS, partsCount, checkValues } from './model.js';
 import { esc, safeHref, icon, isDesktop, openMenu, toast, timeAgo, boldWhen } from './ui.js';
 
 const MAX_COLUMNS = 7;
@@ -95,13 +97,14 @@ function table(view, type, records) {
 
 export function groupField(view, type) {
   const fields = type.fields || [];
-  return fields.find((f) => f.key === view.source.group) ||
+  return fields.find((f) => f.key === view.source.group && ['status', 'select', 'tags'].includes(f.type)) ||
     fields.find((f) => f.type === 'status') || fields.find((f) => f.type === 'select') || null;
 }
 
 function board(view, type, records) {
   const g = groupField(view, type);
   if (!g) return '<p class="muted small">A board needs a status or choice field to make columns. ' + list(view, type, records) + '</p>';
+  if (g.type === 'tags') return tagBoard(g, view, type, records);
   const opts = optionsOf(g);
   const cols = [...opts, { key: '', label: 'No ' + g.label.toLowerCase() }];
   const others = columns(view, type).filter((f) => f.key !== g.key).slice(0, 2);
@@ -114,6 +117,25 @@ function board(view, type, records) {
       '<button type="button" class="add-row" data-add data-add-value="' + esc(o.key) + '">' + icon('plus') + '<span>New</span></button>' +
       '</section>';
   }).join('') + '</div>';
+}
+
+// Columns by a tags field: one per tag, the fullest first; an item with two
+// tags is in both columns.
+function tagBoard(g, view, type, records) {
+  const tagsOf = (r) => { const v = valueOf(r, g.key); return (Array.isArray(v) ? v : v ? [v] : []).map(String).filter(Boolean); };
+  const count = new Map();
+  for (const r of records) for (const t of new Set(tagsOf(r))) count.set(t, (count.get(t) || 0) + 1);
+  const tags = [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || a.localeCompare(b));
+  const others = columns(view, type).filter((f) => f.key !== g.key).slice(0, 2);
+  const col = (label, key, inCol, cls) => '<section class="col" data-tagcol="' + esc(key) + '">' +
+    '<header class="col-head"><span class="pill ' + cls + '">' + esc(label) + '</span><span class="view-count">' + inCol.length + '</span></header>' +
+    '<div class="col-cards">' + inCol.map((r) => card(r, others, false)).join('') + '</div>' +
+    (key ? '<button type="button" class="add-row" data-add data-add-tag="' + esc(key) + '">' + icon('plus') + '<span>New</span></button>' : '') +
+    '</section>';
+  const none = records.filter((r) => !tagsOf(r).length);
+  return '<div class="board" data-group="' + esc(g.key) + '">' +
+    tags.map((t, i) => col(t, t, records.filter((r) => tagsOf(r).includes(t)), i === 0 ? 'p-green' : 'p-grey')).join('') +
+    (none.length ? col('No ' + String(g.label || g.key).toLowerCase(), '', none, 'p-grey') : '') + '</div>';
 }
 
 function card(r, fields, draggable) {
@@ -327,6 +349,12 @@ export function valueHTML(field, v) {
     }
     case 'tags': return (Array.isArray(v) ? v : [v]).map((t) => '<span class="tag">' + esc(t) + '</span>').join(' ');
     case 'checkbox': return v ? '<span class="tick">✓</span>' : '';
+    case 'parts': {
+      const c = partsCount(v);
+      if (!c.total) return '';
+      const pct = Math.round((c.done / c.total) * 100);
+      return '<span class="prog' + (c.done === c.total ? ' full' : '') + '" title="' + c.done + ' of ' + c.total + ' done"><span class="prog-bar"><span style="width:' + pct + '%"></span></span>' + c.done + '/' + c.total + '</span>';
+    }
     case 'url': {
       const h = safeHref(v);
       return h ? '<a href="' + esc(h) + '" target="_blank" rel="noopener" data-stop>' + esc(new URL(h).hostname.replace(/^www\./, '')) + ' ↗</a>' : esc(v);
@@ -366,6 +394,7 @@ function wire(host, view, type) {
       const values = valuesFromFilters(view);
       const g = groupField(view, type);
       if (add.dataset.addValue !== undefined && g && add.dataset.addValue) values[g.key] = add.dataset.addValue;
+      if (add.dataset.addTag && g) values[g.key] = [add.dataset.addTag];
       const r = newRecord(type.id, '', values);
       location.hash = '#r/' + r.id;
       return;
@@ -403,7 +432,7 @@ function wire(host, view, type) {
       const row = box.closest('.crow');
       if (row) row.classList.toggle('done', box.checked);
       // a short pause so the circle is seen filling before the item moves
-      if (r) setTimeout(() => patch(r.id, { values: { ...((get(r.id) || r).values || {}), [box.dataset.field]: box.checked } }), box.checked ? 450 : 0);
+      if (r) setTimeout(() => patch(r.id, { values: checkValues(type, (get(r.id) || r).values, box.dataset.field, box.checked) }), box.checked ? 450 : 0);
     }
   };
   if (!host.dataset.toggleWired) {
@@ -506,7 +535,7 @@ function viewMenu(anchor, view, type) {
   items.push({ label: 'Open on its own', icon: '↗', action: () => { location.hash = '#v/' + view.id; } });
   if (type) {
     const g = groupField(view, type);
-    const choices = (type.fields || []).filter((f) => f.type === 'status' || f.type === 'select');
+    const choices = (type.fields || []).filter((f) => f.type === 'status' || f.type === 'select' || f.type === 'tags');
     if (choices.length > 1 && (view.archetype === 'board')) {
       items.push({ heading: 'Columns by' });
       for (const f of choices) items.push({ label: f.label, icon: g && g.key === f.key ? '•' : '', action: () => patch(view.id, { source: { ...view.source, group: f.key } }) });

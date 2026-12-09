@@ -521,6 +521,25 @@ await check('model: views filter, sort and group records of a type; search finds
   must(!model.matches(dated(''), { field: 'when', op: 'lte', value: 'today+30' }), 'no date never matches a date filter');
 });
 
+await check('model: a parts field ticks single parts or whole groups, and completes its tick box', async () => {
+  const v = [{ title: 'Group 1', items: [{ title: 'a' }, { title: 'b' }] }, { title: 'Group 2', items: [{ title: 'c' }] }, { title: 'Group 3' }];
+  must(model.partsCount(v).total === 4 && model.partsCount(v).done === 0, 'count');
+  let w = model.setPart(v, 0, 1, true);
+  must(model.partsCount(w).done === 1 && !model.groupDone(w[0]), 'one item');
+  must(model.nextPart(w).label === 'Group 1 · a', 'next: ' + model.nextPart(w).label);
+  w = model.setPart(w, 1, null, true);
+  must(w[1].items[0].done && model.groupDone(w[1]), 'a whole group');
+  must(model.formatPlain({ type: 'parts' }, w) === '2/4', 'shown as ' + model.formatPlain({ type: 'parts' }, w));
+  const type = { fields: [{ key: 'seen', type: 'checkbox' }, { key: 'p', type: 'parts', completes: 'seen' }] };
+  const f = type.fields[1];
+  const all = model.setAllParts(v, true);
+  must(model.partsComplete(all) && model.partsValues(type, f, w, all).seen === true, 'last part ticks the box');
+  must(model.partsValues(type, f, all, model.setPart(all, 2, null, false)).seen === false, 'undoing one unticks it');
+  must(!('seen' in model.partsValues(type, f, v, w)), 'otherwise the box is left alone');
+  must(model.partsComplete(model.checkValues(type, { p: v }, 'seen', true).p), 'ticking the box ticks every part');
+  must(model.checkValues(type, { p: all }, 'seen', false).p === all, 'unticking the box keeps the parts');
+});
+
 await check('calendar: holidays and seasons follow the rules for any year', async () => {
   const h = await import(pathToFileURL(join(ROOT, 'js/holidays.js')).href);
   must(h.easter(2027).join('-') === '3-28' && h.easter(2030).join('-') === '4-21' && h.easter(2025).join('-') === '4-20', 'Easter dates');

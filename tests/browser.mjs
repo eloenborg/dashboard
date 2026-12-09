@@ -331,6 +331,28 @@ await check('a view switches between table, board, list, gallery and checklist',
   }
 });
 
+await check('a parts field: tick a whole group or the next part in the item panel; a board groups by tags', async () => {
+  await w.click('#pageView .view >> nth=0 >> [data-arch="table"]');
+  await w.click('#pageView .view.arch-table .tbl tbody tr:has-text("Item B")');
+  await w.waitForSelector('#panel:not([hidden]) .parts');
+  const top = async () => (await w.textContent('#panel .parts-top')).trim();
+  must(/2 of 6 done/.test(await top()), 'start: ' + await top());
+  await w.click('#panel [data-pnext]');
+  await w.waitForFunction(() => /3 of 6 done/.test(document.querySelector('#panel .parts-top').textContent));
+  await w.check('#panel [data-pg="1"]');
+  await w.waitForFunction(() => /6 of 6 done/.test(document.querySelector('#panel .parts-top').textContent));
+  must(await w.isChecked('#panel input[data-f="done"]'), 'the last part ticks the item\'s box');
+  await w.keyboard.press('Escape');
+  await w.waitForSelector('#panel', { state: 'hidden' });
+  await w.click('#pageView .view >> nth=1 >> [data-view-menu]');
+  await w.click('#menu .menu-item:has-text("Labels")');
+  await w.waitForSelector('#pageView [data-tagcol="Type A"]');
+  const first = await w.textContent('#pageView .board >> nth=0 >> .col-head >> nth=0');
+  must(/Type A\s*4/.test(first), 'fullest column first: ' + first);
+  must(await w.locator('#pageView [data-tagcol="Type B"] .rcard:has-text("Item B")').count() === 1 &&
+    await w.locator('#pageView [data-tagcol="Type A"] .rcard:has-text("Item B")').count() === 1, 'an item with two tags is in both columns');
+});
+
 await check('a checklist works like reminders: type a new item in, tick it off', async () => {
   const v = '#pageView .view >> nth=0';
   await w.click(v + ' >> [data-arch="checklist"]');
