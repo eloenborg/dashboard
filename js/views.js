@@ -21,6 +21,7 @@ import { get, patch, remove, put } from './data.js';
 import { ARCHETYPES, viewRecords, typeOf, recordsOf, newRecord, formatPlain, optionsOf, shownValues, valueOf, matches,
   trash, untrash, trashedOf, TRASH_DAYS, partsCount, checkValues } from './model.js';
 import { esc, safeHref, icon, isDesktop, openMenu, toast, timeAgo, boldWhen } from './ui.js';
+import { imageField, missingPictures, findPictures } from './pictures.js';
 
 const MAX_COLUMNS = 7;
 
@@ -541,6 +542,10 @@ function viewMenu(anchor, view, type) {
       for (const f of choices) items.push({ label: f.label, icon: g && g.key === f.key ? '•' : '', action: () => patch(view.id, { source: { ...view.source, group: f.key } }) });
     }
   }
+  if (type && imageField(type)) {
+    const n = missingPictures(type).length;
+    if (n) items.push({ label: 'Find pictures', hint: n + ' without one, from Wikipedia', icon: '🖼', action: () => runFindPictures(type) });
+  }
   items.push({ heading: '' });
   items.push({ label: 'Rename', icon: '✎', action: () => {
     const t = prompt('Name of this view', view.title || '');
@@ -553,6 +558,17 @@ function viewMenu(anchor, view, type) {
     toast('View deleted.', { label: 'Undo', run: () => put({ ...before }) });
   } });
   openMenu(anchor, items);
+}
+
+let finding = false;
+async function runFindPictures(type) {
+  if (finding) { toast('Already looking for pictures.'); return; }
+  finding = true;
+  toast('Looking for pictures…');
+  try {
+    const st = await findPictures(type, (p) => { if (p.done % 25 === 0 && p.done < p.total) toast('Pictures: ' + p.done + ' of ' + p.total + ' looked up, ' + p.found + ' found.'); });
+    toast('Found ' + st.found + ' of ' + st.total + ' pictures.' + (st.failed ? ' ' + st.failed + ' lookups failed (offline?).' : ''));
+  } finally { finding = false; }
 }
 
 // For a type without a view yet: an ad-hoc view object (not saved).

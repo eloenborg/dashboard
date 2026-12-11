@@ -595,6 +595,35 @@ await check('model: "Remove sample" removes exactly the sample, nothing else', a
   must(data.get(keep.id), 'other pages stay');
 });
 
+await check('pictures: "Find pictures" fills empty image fields from a lookup, and leaves set ones alone', async () => {
+  data._reset();
+  await data.loadData();
+  data.setGatewayConfig({});
+  const pics = await import(pathToFileURL(join(ROOT, 'js/pictures.js')).href);
+  const type = data.put({ id: 'tpic', kind: 'type', name: 'Thing', fields: [
+    { key: 'year', label: 'Year', type: 'number' },
+    { key: 'sort', label: 'Sort', type: 'select', options: [{ key: 'a', label: 'Type A' }] },
+    { key: 'pic', label: 'Picture', type: 'image' }] });
+  data.put({ id: 'r1', kind: 'record', type: 'tpic', title: 'Sample item', values: { year: 2001, sort: 'a' } });
+  data.put({ id: 'r2', kind: 'record', type: 'tpic', title: 'Other item', values: { pic: 'https://example.org/keep.png' } });
+  data.put({ id: 'r3', kind: 'record', type: 'tpic', title: 'Nothing found', values: {} });
+  must(pics.searchText(type, data.get('r1')) === 'Sample item 2001 Type A', 'search text: ' + pics.searchText(type, data.get('r1')));
+  must(pics.missingPictures(type).length === 2, 'two without a picture');
+  const asked = [];
+  const fake = async (url) => {
+    asked.push(url);
+    const hit = url.includes('Sample');
+    return { ok: true, json: async () => ({ query: hit ? { pages: {
+      9: { index: 2, title: 'B', thumbnail: { source: 'https://example.org/b.png' } },
+      8: { index: 1, title: 'A', thumbnail: { source: 'https://example.org/a.png' } } } } : undefined }) };
+  };
+  const st = await pics.findPictures(type, () => {}, fake);
+  must(st.total === 2 && st.found === 1, 'counts: ' + JSON.stringify(st));
+  must(data.get('r1').values.pic === 'https://example.org/a.png' && data.get('r1').values.year === 2001, 'best match saved, other values kept');
+  must(data.get('r2').values.pic === 'https://example.org/keep.png', 'existing picture kept');
+  must(asked.every((u) => u.startsWith('https://en.wikipedia.org/w/api.php?') && u.includes('origin=*')), 'asks Wikipedia');
+});
+
 await check('Ebbe\'s data never sits in the repo (no workspace or backup files)', () => {
   const bad = allFiles().filter((f) => /(^|\/)(workspace[^/]*\.json|backups?\/|dashboard-data\/)/i.test(f));
   must(!bad.length, 'remove these and keep data on Drive only: ' + bad.join(', '));
