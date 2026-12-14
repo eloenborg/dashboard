@@ -3,7 +3,9 @@
 // Ask Claude (#ask, its own screen): the box and the recent messages.
 //
 // The brief is an item of kind "brief" that Claude's morning run writes:
-//   { date: 'YYYY-MM-DD', title, sections: [{ title, items: [{ text, short, url, source, sourceUrl, ref, color, attention }] }] }
+//   { date: 'YYYY-MM-DD', title, sections: [{ title, items: [{ text, short, share, url, source, sourceUrl, ref, color, attention }] }] }
+// Each section has a Copy button: it copies the section as short plain text
+// to send to someone (each line's `share`, else its `short`).
 // A line is coloured as in the calendar (its own colour, else its ref event's,
 // else amber for mail); attention (its own or the event's) makes it bright red.
 // Dates and times in the text are bold and keep the plain text colour.
@@ -236,10 +238,13 @@ function renderBrief() {
   // Each line is one short row (the text in its colour, cut to one line).
   // Tapping it opens a floating card with the whole text and its links.
   briefItems = [];
+  briefSecs = [];
   el.innerHTML = '<div class="brief-head"><h2>' + esc(b.title || 'Daily brief') + '</h2><span class="muted small">' + esc(when) + '</span></div>' +
     (b.summary ? '<p class="brief-sum">' + esc(b.summary) + '</p>' : '') +
     '<div class="brief-sections">' + (b.sections || []).map((s) =>
-      '<section class="brief-sec"><h3>' + esc(s.title || '') + '</h3><ul>' + (s.items || []).map((it) => {
+      '<section class="brief-sec"><div class="brief-sec-head"><h3>' + esc(s.title || '') + '</h3>' +
+        ((s.items || []).length ? '<button type="button" class="brief-copy small" data-copy="' + (briefSecs.push(s) - 1) + '" title="Copy as text to send">Copy</button>' : '') +
+        '</div><ul>' + (s.items || []).map((it) => {
         const i = briefItems.push({ it, sec: s.title || '' }) - 1;
         return '<li><button type="button" class="bi ' + lineClass(it) + '" data-bi="' + i + '">' +
           '<span class="bi-text">' + boldWhen(esc(it.short || it.text || '')) + '</span></button></li>';
@@ -247,6 +252,8 @@ function renderBrief() {
   if (!el.dataset.wired) {
     el.dataset.wired = '1';
     el.addEventListener('click', (e) => {
+      const cp = e.target.closest('[data-copy]');
+      if (cp) { e.stopPropagation(); copySection(cp); return; }
       const btn = e.target.closest('[data-bi]');
       if (btn) { e.stopPropagation(); openBriefPop(btn); }
     });
@@ -254,6 +261,32 @@ function renderBrief() {
 }
 
 let briefItems = [];
+let briefSecs = [];
+
+// A brief section as plain text to paste into a message: the title, then
+// one line per item (its `share`, else its `short`, else its text).
+export function sectionText(sec) {
+  const lines = (sec.items || []).map((it) => String(it.share || it.short || it.text || '').trim()).filter(Boolean);
+  return [sec.title || '', ...lines.map((l) => '- ' + l)].filter(Boolean).join('\n');
+}
+
+async function copySection(btn) {
+  const sec = briefSecs[+btn.dataset.copy];
+  if (!sec) return;
+  const text = sectionText(sec);
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    // Older browsers, or no permission: copy through a hidden text box.
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    ta.remove();
+  }
+  if (!ok && navigator.share) { try { await navigator.share({ text }); return; } catch (e) { return; } }
+  btn.textContent = ok ? 'Copied' : 'Could not copy';
+  setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+}
 
 // The floating card for one brief line, next to the line on a computer and
 // at the bottom of the screen on a phone. Closes on a tap outside or Escape.
