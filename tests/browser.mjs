@@ -490,6 +490,47 @@ await check('desktop: brief lines are one short row; a click opens a floating ca
   await w.evaluate(async () => { const d = await import('./js/data.js'); d.remove('brief-sample'); });
 });
 
+await check('desktop: Done or Delete takes a brief line to the Done list, from where it can come back', async () => {
+  await w.evaluate(async () => {
+    const d = await import('./js/data.js');
+    const today = new Date().toLocaleDateString('en-CA');
+    d.put({ id: 'brief-sample', kind: 'brief', date: today, title: 'Sample day',
+      sections: [{ title: 'Do today', items: [{ id: 'sample-a', short: 'Sample item A', text: 'Sample item A in full' }, { id: 'sample-b', short: 'Sample item B', text: 'Sample item B' }] },
+        { title: 'Good to know', items: [{ short: 'Sample item C', text: 'Sample item C' }] }] });
+  });
+  await w.goto(BASE + '#today');
+  await w.waitForSelector('#briefCard .bi');
+  await w.click('#briefCard .bi >> text=Sample item A');
+  await w.click('#briefPop [data-mark="done"]');
+  await w.waitForFunction(() => !/Sample item A/.test(document.querySelector('#briefCard').textContent));
+  await w.click('#briefCard .bi >> text=Sample item C');
+  await w.click('#briefPop [data-mark="deleted"]');
+  await w.waitForFunction(() => !/Good to know/.test(document.querySelector('#briefCard').textContent));
+  must(/Sample item B/.test(await w.textContent('#briefCard')), 'the other line stays');
+  await w.click('#briefCard a[href="#done"]');
+  await w.waitForSelector('#screen-done:not([hidden]) .done-row');
+  const t = await w.textContent('#doneList');
+  must(/Sample item A/.test(t) && /Sample item C/.test(t) && /Done/.test(t) && /Deleted/.test(t), t);
+  // an old one is archived: listed under All, without Bring back
+  await w.evaluate(async () => {
+    const d = await import('./js/data.js');
+    d.put({ id: 'handled-old', kind: 'handled', key: 'old', how: 'done', at: Date.now() - 9 * 864e5, line: { short: 'Old sample item' } });
+  });
+  must(!/Old sample item/.test(await w.textContent('#doneList')), 'not in the last 7 days');
+  await w.click('#doneSeg [data-show="all"]');
+  await w.waitForFunction(() => /Old sample item/.test(document.querySelector('#doneList').textContent));
+  must(await w.locator('.done-row.old [data-back]').count() === 0, 'archived lines cannot be brought back');
+  await w.click('#doneSeg [data-show="week"]');
+  await w.click('.done-row:has-text("Sample item A") [data-back]');
+  await w.goto(BASE + '#today');
+  await w.waitForFunction(() => /Sample item A/.test(document.querySelector('#briefCard').textContent));
+  await w.evaluate(async () => {
+    const d = await import('./js/data.js');
+    for (const it of d.all('handled')) d.remove(it.id);
+    d.remove('brief-sample');
+  });
+});
+
 await check('desktop: a lines view on Board lists items as text lines, from today on', async () => {
   await w.evaluate(async () => {
     const d = await import('./js/data.js');

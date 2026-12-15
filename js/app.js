@@ -11,6 +11,7 @@
 //   search               search
 //   settings             settings
 //   calendar             the calendar (js/calendar.js)
+//   done                 brief lines marked done or deleted (js/done.js)
 //
 // One layout for both: CSS shows the sidebar from 900px wide, and the top
 // bar and tab bar below that.
@@ -22,11 +23,12 @@ import { initEditor, openPage, closePage, currentPage, flush as flushPage } from
 import { initRecord, openRecord, closeRecord } from './record.js';
 import { renderView } from './views.js';
 import { initCalendar, renderCalendar } from './calendar.js';
+import { initDone, renderDone } from './done.js';
 import { loadData, startSync, sync, isDataConnected, get, all } from './data.js';
 import { newPage, childPages, topPages, search, titleOf, purgeTrash } from './model.js';
 import { $, $$, esc, icon, fillIcons, isDesktop, closeMenu, menuOpen } from './ui.js';
 
-const SCREEN_OF = { today: 'home', ask: 'ask', page: 'page', view: 'view', pages: 'pages', search: 'pages', settings: 'settings', calendar: 'calendar' };
+const SCREEN_OF = { today: 'home', ask: 'ask', page: 'page', view: 'view', pages: 'pages', search: 'pages', settings: 'settings', calendar: 'calendar', done: 'done' };
 const UI_KEY = 'dashboard.ui';
 
 let main = { name: 'today' };     // the screen behind the item panel
@@ -81,6 +83,7 @@ function showMain(route) {
   }
   else if (route.name === 'settings') renderSettings();
   else if (route.name === 'calendar') renderCalendar();
+  else if (route.name === 'done') renderDone();
   else if (route.name === 'ask') renderAsk();
   else renderHome();
   $('#main').scrollTop = 0;
@@ -127,7 +130,7 @@ function chrome() {
 function titleFor(r) {
   if (r.name === 'page') return titleOf(get(r.id)) || 'Page';
   if (r.name === 'view') return titleOf(get(r.id)) || 'View';
-  return { pages: 'Pages', search: 'Pages', settings: 'Settings', calendar: 'Calendar', ask: 'Ask Claude' }[r.name] || 'Dashboard';
+  return { pages: 'Pages', search: 'Pages', settings: 'Settings', calendar: 'Calendar', ask: 'Ask Claude', done: 'Done' }[r.name] || 'Dashboard';
 }
 
 // Where the phone's back button goes: one step up, not browser history.
@@ -298,6 +301,7 @@ function init() {
   initEditor();
   initRecord();
   initCalendar();
+  initDone();
   registerServiceWorker();
   loadData().then(() => {
     purgeTrash();

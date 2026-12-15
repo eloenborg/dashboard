@@ -34,6 +34,9 @@
   <button id="sideAsk" class="side-item" type="button" data-go="#ask">
     <span class="ico" data-icon="ask"></span><span>Ask Claude</span>
   </button>
+  <button id="sideDone" class="side-item" type="button" data-go="#done">
+    <span class="ico" data-icon="done"></span><span>Done</span>
+  </button>
   <div class="side-section">
     <span>Pages</span>
     <button id="sideNewPage" class="iconbtn sm" type="button" aria-label="New page" title="New page">+</button>
@@ -118,6 +121,19 @@
   <p class="hint cal-hint">Pinch, or hold Ctrl and scroll, to zoom.</p>
 </main>
 <div id="calPop" class="cal-pop" hidden></div>
+
+<!-- ============ DONE (brief lines marked done or deleted) ============ -->
+<main id="screen-done" class="screen" hidden>
+  <div class="done-bar">
+    <h1>Done</h1>
+    <div id="doneSeg" class="seg" role="group" aria-label="Show">
+      <button type="button" class="seg-btn" data-show="week">Last 7 days</button>
+      <button type="button" class="seg-btn" data-show="all">All</button>
+    </div>
+  </div>
+  <p id="doneHint" class="hint"></p>
+  <div id="doneList" class="done-list"></div>
+</main>
 
 <!-- ============ A PAGE ============ -->
 <main id="screen-page" class="screen wide" hidden>

@@ -10,7 +10,9 @@
 // else amber for mail); attention (its own or the event's) makes it bright red.
 // Dates and times in the text are bold and keep the plain text colour.
 // On Today each line is one short row (its `short`, else its text cut to one
-// line); tapping it opens a floating card with the whole text and links.
+// line); tapping it opens a floating card with the whole text and links,
+// and Done / Delete buttons. Those lines then leave the brief and go to the
+// Done list (#done, js/done.js) for a week, then to its archive.
 
 import { state } from './store.js';
 import * as data from './data.js';
@@ -20,7 +22,8 @@ import { eventColor, isColor } from './calendar.js';
 import { BUILD } from './version.js';
 import { ask, isConnected, preparePicture, MAX_PICTURES } from './ask.js';
 import { onlineBuild, forceUpdate } from './update.js';
-import { $, esc, clock, dayAndClock, safeHref, icon, boldWhen } from './ui.js';
+import { handledKeys, lineKey, markLine } from './done.js';
+import { $, esc, clock, dayAndClock, safeHref, icon, boldWhen, toast } from './ui.js';
 
 const SHOW = 8;                  // past messages listed under the box
 const WATCH_MS = 15 * 60e3;      // after sending, look for a new version this long
@@ -239,9 +242,16 @@ function renderBrief() {
   // Tapping it opens a floating card with the whole text and its links.
   briefItems = [];
   briefSecs = [];
-  el.innerHTML = '<div class="brief-head"><h2>' + esc(b.title || 'Daily brief') + '</h2><span class="muted small">' + esc(when) + '</span></div>' +
+  briefDate = b.date || '';
+  // Lines marked done or deleted are left out; a section left empty goes too.
+  const keys = handledKeys();
+  const sections = (b.sections || []).map((s) => ({ ...s, items: (s.items || []).filter((it) => !keys.has(lineKey(it))) }))
+    .filter((s, i) => s.items.length || !(b.sections[i].items || []).length);
+  const nDone = data.all('handled').length;
+  el.innerHTML = '<div class="brief-head"><h2>' + esc(b.title || 'Daily brief') + '</h2><span class="muted small">' + esc(when) +
+      ' · <a class="brief-done-link" href="#done">Done' + (nDone ? ' ✓' : '') + '</a></span></div>' +
     (b.summary ? '<p class="brief-sum">' + esc(b.summary) + '</p>' : '') +
-    '<div class="brief-sections">' + (b.sections || []).map((s) =>
+    '<div class="brief-sections">' + sections.map((s) =>
       '<section class="brief-sec"><div class="brief-sec-head"><h3>' + esc(s.title || '') + '</h3>' +
         ((s.items || []).length ? '<button type="button" class="brief-copy small" data-copy="' + (briefSecs.push(s) - 1) + '" title="Copy as text to send">Copy</button>' : '') +
         '</div><ul>' + (s.items || []).map((it) => {
@@ -262,6 +272,7 @@ function renderBrief() {
 
 let briefItems = [];
 let briefSecs = [];
+let briefDate = '';
 
 // A brief section as plain text to paste into a message: the title, then
 // one line per item (its `share`, else its `short`, else its text).
@@ -313,8 +324,18 @@ function openBriefPop(btn) {
     (sec ? '<p class="brief-pop-kicker">' + esc(sec) + '</p>' : '') +
     '<p class="brief-pop-text">' + boldWhen(esc(it.text || it.short || '')) + '</p>' +
     ((href || src) ? '<p class="brief-pop-links">' +
-      (href ? '<a class="primary small" href="' + esc(href) + '" target="_blank" rel="noopener">Open ↗</a>' : '') + src + '</p>' : '');
+      (href ? '<a class="primary small" href="' + esc(href) + '" target="_blank" rel="noopener">Open ↗</a>' : '') + src + '</p>' : '') +
+    '<p class="brief-pop-acts"><button type="button" class="quiet small" data-mark="done">✓ Done</button>' +
+      '<button type="button" class="quiet small" data-mark="deleted">Delete</button></p>';
   pop.querySelector('.brief-pop-x').addEventListener('click', closeBriefPop);
+  for (const m of pop.querySelectorAll('[data-mark]')) {
+    m.addEventListener('click', () => {
+      const how = m.dataset.mark;
+      const saved = markLine(it, how, { section: sec, briefDate });
+      closeBriefPop();
+      toast(how === 'done' ? 'Marked done' : 'Deleted from the brief', { label: 'Undo', run: () => data.remove(saved.id) });
+    });
+  }
   pop.hidden = false;
   // On a computer it floats just under (or above) the line it belongs to.
   if (window.matchMedia('(min-width: 900px)').matches) {

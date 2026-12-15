@@ -401,6 +401,22 @@ body { padding-top: calc(var(--top-h) + var(--safe-top)); padding-bottom: calc(v
 @media (min-width: 900px) {
   .brief-pop { right: auto; bottom: auto; width: 380px; max-width: calc(100vw - 16px); }
 }
+a.brief-done-link { color: var(--ink-2); }
+.brief-pop-acts { display: flex; gap: 8px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+/* Done (#done): brief lines marked done or deleted, newest first. */
+.done-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.done-bar h1 { margin: 0; }
+.done-day { margin: 18px 0 4px; font-size: 13px; color: var(--ink-2); }
+.done-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; border-top: 1px solid var(--line); padding: 4px 0; }
+.done-main { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 40px; background: none; border: 0; padding: 4px 2px; color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.done-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.done-row.open .done-text { white-space: normal; }
+.done-row.old .done-text { color: var(--muted); }
+.done-how { flex: none; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 2px 6px; border-radius: 6px; background: var(--line-2); color: var(--muted); }
+.done-how.ok { color: var(--ink-2); }
+.done-arch { padding: 0 6px; }
+.done-more { flex: 1 0 100%; padding: 0 2px 8px; font-size: 15px; line-height: 1.45; }
+.done-more p { margin: 4px 0; }
 @media (min-width: 900px) { .brief-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .pins { display: grid; gap: 14px; }
